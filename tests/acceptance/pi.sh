@@ -109,8 +109,9 @@ SH
     && ok "pi を動かした振る舞い" || ng "pi を動かした振る舞い: $o"
   if [ -n "${V:-}" ]; then printf '%s\n' "$o"; else printf '%s\n' "$o" | grep '^省いた'; fi
   if [ -n "${NODE_PTY:-}" ]; then
-    o="$(cd "$H/repo" && athome "$H" env PATH="$H/bin:$PATH" node "$ROOT/tests/pi/paseo-pty.mjs" "$H/repo" "$ROOT/bin/pi-paseo" "$NODE_PTY" 2>&1)" \
-      && ok "端末の pi と Paseo のつなぎ" || ng "端末の pi と Paseo のつなぎ: $o"
+    # パイプでは受け取らない（残った子が握っていると、いつまでも終わらない）
+    if (cd "$H/repo" && athome "$H" env V=1 PATH="$H/bin:$PATH" timeout 200 node "$ROOT/tests/pi/paseo-pty.mjs" "$H/repo" "$ROOT/bin/pi-paseo" "$NODE_PTY" > "$T/pty.log" 2>&1); then ok "端末の pi と Paseo のつなぎ"
+    else ng "端末の pi と Paseo のつなぎ: $(cat "$T/pty.log")"; fi
   fi
 else skip "pi を動かす検査（pi か node が無い）"
 fi
