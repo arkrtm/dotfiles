@@ -210,7 +210,9 @@ if (spawnSync("tmux", ["-V"]).status === 0) {
 	if (!pc) throw new Error("端末の pi が見つからない"); // 0 に送ると、この検査自身が止まる
 	process.kill(pc, "SIGSTOP"); q.stdin.write('{"id":"a","type":"compact"}\n'); await sleep(300); // 返事ができないまま落とす
 	const early = seen.some((e) => e.type === "agent_settled" || e.id === "a");
+	const kids = spawnSync("pgrep", ["-P", String(pc)], { encoding: "utf8" }).stdout.split("\n").filter(Boolean).map(Number);
 	process.kill(pc, "SIGKILL");
+	for (const k of kids) try { process.kill(-k, "SIGKILL"); } catch { /* 終わっている */ } // 落とされた pi は、自分の子（sleep）を止められない
 	const done = await until(() => seen.some((e) => e.type === "agent_settled")), ends = seen.filter((e) => e.type === "tool_execution_end");
 	chk("paseo: 作業中に端末の pi が落ちると、アプリの作業も終わる", !early && done && ends.length === 1 && ends[0].isError && seen.some((e) => e.id === "a" && !e.success), JSON.stringify(seen).slice(-1500));
 	chk("paseo: 始まりと終わりは 1 回ずつ伝わる", ["agent_start", "agent_settled"].every((t) => seen.filter((e) => e.type === t).length === 1), JSON.stringify(seen.map((e) => e.type)));
