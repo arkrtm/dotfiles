@@ -188,7 +188,7 @@ function Install-MiseTools {
   Push-Location $HomeDir
   try {
     & $Mise install --yes --locked
-    if ($LASTEXITCODE) { throw 'mise install が失敗した（lock に無い道具・checksum の合わない配布物がある。README の「版の固定と更新」で lock を作り直す）' }
+    if ($LASTEXITCODE) { throw 'mise install が失敗した（lock に無い道具・checksum の合わない配布物がある。config/mise/README.md の「版の固定と更新」で lock を作り直す）' }
   } finally { Pop-Location }
 }
 

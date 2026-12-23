@@ -1,14 +1,14 @@
 # tests
 
-- `scripts/check`: リンクしない。dotfiles のテスト（`tests/static.sh`・`install.sh`・`acceptance.sh`。dotfiles の `integrate setup` の test と CI が呼ぶ。ほかのリポジトリに同じ名前を求める決まりではない）
-- `.github/workflows/check.yml`: リンクしない。GitHub の CI。PR と main への push で `scripts/check` を ubuntu で実行する（push の後の知らせ。main の保護の必須チェックではない）
-- `tests/`: リンクしない。コミット前の検査（何を通すかは `CLAUDE.md`）。`static.sh` は構文と設定、`install.sh` はリンク、`acceptance/*.sh` は受け入れ、`install-nosudo.sh` はコンテナでのフル install、`nvim.sh` は Neovim
-- 受け入れ検査は `tests/acceptance.sh` がまとめて走らせる。環境の都合で走らせない検査は、`V` に関係なく `省いた <何を>（<理由>）` の 1 行を出す（`acceptance.sh` が数えて要約に出し、`scripts/check` は通っても出す）
-- 受け入れ検査は同時に走る。INT を送る検査は `acceptance.sh` の `SERIAL` に入れて前で順に走らせる（非対話の sh が後ろで走らせた子は INT を無視して始まるため）
+コミットの前に `sh scripts/check`。追加で何を通すかは [CLAUDE.md](../CLAUDE.md)。
+
+- `V=1 sh tests/acceptance/<名前>.sh` で 1 本だけ、通った項目も出して実行する
+- 環境の都合で走らせない検査は `省いた …` と出る。道具（nvim・tmux・pi など）が PATH に無いと省かれるので、`install.sh` を済ませた端末で通す
+- 受け入れ検査は同時に走る。INT を送る検査は `acceptance.sh` の `SERIAL` に入れる（後ろで走らせた子は INT を無視して始まるため）
 
 ## GitHub の main の保護
 
-自分の GitHub（kind `github`）は integrate が main へ直接 push するので、PR 必須・必須チェックは入れず、強制 push と main の削除だけを禁じる。CI（`.github/workflows/check.yml`）は push の後に結果を知らせるだけ。PR を使うとき（手作業など）のマージは rebase だけ（squash・merge commit は無効）で、マージ後にブランチを消す。リポジトリごとに一度:
+`integrate` が main へ直接 push するので、PR も CI も必須にせず、強制 push と削除だけを禁じる。リポジトリごとに一度:
 
 ```sh
 gh api -X PUT repos/arkrtm/dotfiles/branches/main/protection --input - <<'EOF'

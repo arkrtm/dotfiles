@@ -1,16 +1,12 @@
 # config/pi
 
-[pi](https://pi.dev) の設定。Claude Code から移る先のコーディングエージェント（移行中は両方使える。Claude Code の設定は `config/claude`）。
+[pi](https://pi.dev) は主に使うコーディングエージェント。Claude Code と同じ指示・skill・記憶で動く。
 
-- `settings.json`: 既定のモデルと package。**リンクせず**、`install.sh` が `~/.pi/agent/settings.json` に結合する（pi 自身が書き込むため）。ここにあるキーは install のたびにここの値に戻る
-- `mcp.json`: Linear の MCP。`subagents.json`・`agents/*.md`: サブエージェントの役（plan・impl・verify・explore）とモデル
-- `extensions/*.ts`: 自作の拡張。1 ファイルずつリンクする（herdr が同じ場所に自分のファイルを書くため）。足したら `install.sh` の LINKS にも足す
-  - `handoff.ts`: 引き継ぎを tinymemory に保存 → 新しいセッション → 続きを自動で始める。pi の中で完結し、herdr・ssh・モバイルのどこからつないでも同じ。文脈が 60% か 240k トークンを超えると促す。人は `/handoff` で始められる。間に合わず自動 compaction になったら、その要約を tinymemory に残す
-  - `guard.ts`: `git push` などの直接の統合、秘密のファイルの読み書き、integrate setup の無いリポジトリでの編集を止める。**許可した提供元（`ALLOWED_PROVIDERS`）以外のモデルには送らない**。サブエージェントにも効く
+- `settings.json` はリンクせず結合する（pi も書き込むため）。ここにあるキーは `install.sh` のたびにここの値に戻る。package の版もここで固定する
+- `extensions/` の拡張は 1 つずつ `dotfiles.toml` でリンクする（herdr が同じ場所に自分のファイルを書くため）。変えたら `sh tests/acceptance/pi.sh`
+  - `handoff.ts`: 記憶に保存 → 新しいセッション → 続きを自動で始める。pi の中で完結するので、herdr の外でもスマホからでも動く。人は `/handoff`
+  - `guard.ts`: 直接の push、秘密のファイル、**許可していない提供元のモデル**（`ALLOWED_PROVIDERS`）を止める。サブエージェントにも効く
   - `status.ts`: tmux のウィンドウ名に状態を出す
-- 指示は `config/agents/AGENTS.md`、skill は `~/.agents/skills`（Codex と共通）を読む
-
-package（版は固定。上げるときは `settings.json` を直して `install.sh`）: pi-tinymemory（記憶の注入）、superpowers、ponytail、`@tintinweb/pi-subagents`（`Agent` ツール）、pi-web-search（モデルの提供元の検索を使う）。
 
 ## 新しい端末
 
@@ -42,4 +38,4 @@ paseo daemon pair --relay      # 中継を有効にし、QR コードを出す�
 ## 限界
 
 - pi には承認の確認が無く、起動した人の権限で動く。guard は抑止で、隔離ではない（別名やスクリプトの中のコマンドは見えない）
-- Windows には置かない（`windows/` は Claude Code と Codex だけ）
+- Windows には置かない

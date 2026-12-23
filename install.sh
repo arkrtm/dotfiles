@@ -12,7 +12,7 @@ fi
 # 呼んだシェルの mise の設定に左右されない
 unset MISE_ENV MISE_CONFIG_DIR MISE_GLOBAL_CONFIG_FILE
 
-# 1. mise 本体（~/.local/bin/mise）。版と sha256 を固定する。版の上げ方は README の「版の固定と更新」。windows/install.ps1 の $MiseVersion と同じ版
+# 1. mise 本体（~/.local/bin/mise）。版と sha256 を固定する。版の上げ方は config/mise/README.md の「版の固定と更新」。windows/install.ps1 の $MiseVersion と同じ版
 MISE_VERSION=v2026.11.3
 MISE_SHA256="
 linux-x64    c2f7e814cb39f60b7f67a0ff36cb805e94128bf2dff09d175309d0f095b8cc3b
@@ -22,7 +22,7 @@ macos-arm64  6d39119ab914c54ab865204dee9337c71b83a7ed1e730f663c2fc3453e38fe9c
 install_mise() {
   case "$(uname -s)-$(uname -m)" in
     Linux-x86_64) p=linux-x64 ;; Linux-aarch64 | Linux-arm64) p=linux-arm64 ;; Darwin-arm64) p=macos-arm64 ;;
-    *) echo "install.sh: 対象外の端末: $(uname -s)-$(uname -m)（README の「版の固定と更新」）" >&2; return 1 ;;
+    *) echo "install.sh: 対象外の端末: $(uname -s)-$(uname -m)（config/mise/README.md の「版の固定と更新」）" >&2; return 1 ;;
   esac
   sum="$(echo "$MISE_SHA256" | awk -v p="$p" '$1 == p { print $2 }')"
   mkdir -p "$HOME/.local/bin"

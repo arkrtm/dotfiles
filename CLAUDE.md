@@ -1,8 +1,18 @@
 # dotfiles
 
-- このリポジトリは `$HOME` にリンクされている（`install.sh`）。編集は保存した瞬間にこの端末の実環境に効く: シェル設定、`~/.claude` の設定（`settings.json`）と全プロジェクト共通の指示（`config/agents/AGENTS.md`。CC・pi・Codex 共通）、skill（`config/agents/skills`）。`settings.json` を壊すと Claude Code の設定が読めなくなるので、編集したらすぐテストする。リンク先は元のチェックアウトなので、worktree（`.worktrees/`）での編集は統合して元のチェックアウトに入るまで効かない（`install.sh` は worktree からは実行しない）
-- 開発の手順はプラグイン superpowers（公式の marketplace `claude-plugins-official`）の skill に任せ、ここには置かない。dotfiles が受け持つのは、`settings.json` の宣言（`extraKnownMarketplaces`・`enabledPlugins`）と、Linear の記録の skill（`config/agents/skills` の `issue`・`wrap-up`。`~/.claude/skills` と `~/.agents/skills` にリンクする）と、herdr の中で clear して続ける skill `handoff`（`~/.claude/skills` だけ）
-- pi の設定は `config/pi`。拡張（`extensions/*.ts`）を変えたら、pi のある端末で `sh tests/acceptance/pi.sh` を通す（本物の pi を偽のモデルにつなぐ。pi が無いと省かれる）。足したら `install.sh` の LINKS にも足す
-- `config/agents/WORKFLOW.md` は `config/agents/AGENTS.md`・skill（`issue`・`wrap-up`・`handoff`）・`bin/integrate`・`bin/codex-review` の流れの案内。それらの流れ・担当・モデル・止まるときを変えたら、同じブランチで WORKFLOW.md も合わせる
-- コミットの前に、同じ内容に対して `sh tests/static.sh`・`sh tests/install.sh`・`sh tests/acceptance.sh` を通す（`scripts/check` がまとめて実行する）。受け入れ検査は `tests/acceptance/*.sh` に置き、`tests/acceptance.sh` がまとめて実行する。追加の確認: `install.sh`・shell・mise の設定を変えたら `sh tests/install-nosudo.sh` も、`config/nvim` を変えたら `sh tests/nvim.sh` も、プラグインの宣言・permissions や `config/claude/README.md` の新しい端末の手順を変えたら `LIVE=1 sh tests/acceptance/claude-config.sh` も通す
-- ネイティブ Windows（`windows/`。手順と仕組みは `windows/README.md`）: `windows/` を変えたら `pwsh -NoProfile -File windows/tests/run.ps1` を通す（Windows でだけ動く。CI の windows も同じ検査）。上の sh の検査は Windows の端末では動かない。基本の 3 つは CI の check が実行するが、追加の確認（`install-nosudo.sh`・`nvim.sh`・`LIVE=1`）は CI に無いので、その対象を Windows で変えたら統合の前に Linux か mac の端末で通す
+- このリポジトリは `$HOME` にリンクされている（`dotfiles.toml`）。元のチェックアウトでの編集は、保存した瞬間にこの端末の実環境に効く。`config/claude/settings.json` を壊すと Claude Code の設定が読めなくなるので、編集したらすぐテストする。worktree での編集は統合するまで効かない（`install.sh` は worktree からは実行しない）
+- 置くものを足すのは `dotfiles.toml`、道具は `config/mise/config.toml`（版の上げ方は `config/mise/README.md`）、宣言で書けない手順だけ `setup/`。Windows にも要るなら `windows/install.ps1` にも
+- 開発の手順はプラグイン superpowers の skill に任せ、ここには置かない
+- 指示・skill・`bin/integrate`・`bin/codex-review`・`bin/handoff` の流れ・担当・モデル・止まるときを変えたら、同じブランチで `config/agents/WORKFLOW.md` も合わせる
+- 文書は短く保つ。設定や `--help` を見れば分かることは書かず、手順・理由・罠だけを書く。設定の理由は、その設定のコメントに
+- コミットの前に `scripts/check`（`sh tests/static.sh`・`sh tests/install.sh`・`sh tests/acceptance.sh`）を通す。変えたものによって追加する:
+
+| 変えたもの | 追加の検査 |
+| -- | -- |
+| `install.sh`・`setup/`・`dotfiles.toml`・shell・mise | `sh tests/install-nosudo.sh`（docker が要る） |
+| `config/nvim` | `sh tests/nvim.sh` |
+| `config/pi/extensions` | `sh tests/acceptance/pi.sh`（pi のある端末で） |
+| プラグインの宣言・permissions・`config/claude/README.md` の手順 | `LIVE=1 sh tests/acceptance/claude-config.sh` |
+| `windows/` | `pwsh -NoProfile -File windows/tests/run.ps1`（Windows だけ。CI でも動く） |
+
+CI は `scripts/check` と Windows の検査だけ。表のほかの検査は CI に無いので、統合の前に Linux か mac の端末で通す。
