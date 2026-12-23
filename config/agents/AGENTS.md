@@ -29,7 +29,7 @@
 - skill の呼び出し: CC は `/issue`、pi は `/skill:issue`、Codex は `$issue`
 - 選択肢での質問: CC は AskUserQuestion、pi は ask_user_question、Codex は選択肢に番号を付けて尋ねる
 - 会話の区切り: CC は `/clear`（herdr か tmux の中では handoff skill で自分で clear して続ける。外では `/clear` の後に「続けて」）、pi は区切りで compact ツールを使い、そのまま続ける、Codex は `/new`
-- ネイティブの Windows の pi: bash ツールは Git Bash で動く。人に実行を頼むコマンドは PowerShell の形で書く
+- Windows の pi: bash ツールは Git Bash。人に頼むコマンドは PowerShell の形で書く
 
 ## 規約
 
