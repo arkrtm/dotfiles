@@ -1,15 +1,17 @@
 #!/bin/sh
-# Codex にレビューさせる（読み取り専用の sandbox。ファイルは変えない）
+# レビューさせる（読み取り専用。ファイルは変えない）。計画は Codex、ブランチは Claude（claude -p。サブスクの枠だけを使う）
 #   usage: codex-review plan <計画書> | codex-review branch [ベースブランチ]（ベースの既定は origin/<integrate setup の base>。設定が無ければ使い方の誤り）
 # 指摘は「直す」と「参考」に分けさせ（規則は rule）、branch の最後の行は、「直す」がなければ「VERDICT: PASS」、あれば「VERDICT: FAIL」。
 # branch の結果は <git の共通ディレクトリ>/codex-review/<日時>-branch-<merge-base>-<HEAD>.md にも保存する（integrate が読む。
 # 比較元を名前に入れるのは、別の差分へのレビューで統合させないため）。
 # 2 回目からは、前回の結果（最後の行が VERDICT: PASS/FAIL のもの）を使って短くする。前回を読めなければ止まる:
-#   - 差分の中身が前回の PASS と同じ（rebase や取り込みだけ）: Codex を呼ばず、その結果を今の HEAD の結果として保存する
+#   - 差分の中身が前回の PASS と同じ（rebase や取り込みだけ）: Claude を呼ばず、その結果を今の HEAD の結果として保存する
 #   - 同じ merge-base で、前回の HEAD が今の HEAD の祖先: 前回の本文と <前回の HEAD>...<HEAD> で再レビュー
 #   - このブランチを rebase した（前回の HEAD がブランチの reflog にあり、merge コミットが無い）: 前回の本文と git range-diff で再レビュー
 #   - どれでもない: 全体
 # effort は全体と計画が xhigh、再レビュー（範囲が狭い）が high
+# Claude の枠が切れたとき・サブスクでログインしていないときは、ほかのモデルや従量課金に替えず、notify で知らせて止まる（結果は残さない）
+# 名前が codex-review なのは、結果の置き場所と settings.json の deny・windows/ の包みがこの名前を使うため
 set -eu
 skip=""
 out=""
@@ -32,7 +34,7 @@ case "${1:-}" in
       base="origin/$b"
     fi
     # 比較する 2 つのコミットは SHA で固定する（レビューの途中で参照が動いても、保存名と同じ差分を見る）
-    # 未コミットの変更があると、Codex が読む作業ツリーとコミットが違う
+    # 未コミットの変更があると、Claude が読む作業ツリーとコミットが違う
     clean() { st="$(git status --porcelain --untracked-files=all)" && [ -z "$st" ]; }
     clean || { echo "未コミットの変更がある（または git status が失敗した）ので、レビューしません。コミットしてから実行してください" >&2; exit 1; }
     from="$(git merge-base "$base" HEAD)"
@@ -40,7 +42,7 @@ case "${1:-}" in
     dir="$(git rev-parse --path-format=absolute --git-common-dir)/codex-review"
     mkdir -p "$dir"
     out="$dir/$(date +%Y%m%d-%H%M%S)-branch-$from-$head.md"
-    # Codex には一時ファイルに書かせ、正常に終わって作業ツリーも確かめた後でだけ正式な名前にする
+    # 一時ファイルに書かせ、正常に終わって作業ツリーも確かめた後でだけ正式な名前にする
     tmp="$out.partial"
     trap 'rm -f "$tmp"' EXIT
     # 前回: 自分の履歴の結果（今の HEAD は除く）のうち最新のもの。共通ディレクトリはほかの worktree のブランチと共有するので、
@@ -72,15 +74,24 @@ case "${1:-}" in
       cat "$tmp"; mv "$tmp" "$out"; exit 0
     fi
     if [ -n "$prev" ]; then
-      # 前回の本文はここで読んで渡す（Codex に読みに行かせると、読めなかった結果が次の回の前回になり、直っていない指摘が消える）
+      # 前回の本文はここで読んで渡す（Claude に読みに行かせると、読めなかった結果が次の回の前回になり、直っていない指摘が消える）
       pbody="$(cat -- "$prev")" || { echo "前回のレビューの結果（$prev）を読めないので、レビューしません" >&2; exit 1; }
       effort=high
       range="git diff $phead...$head"
-      [ "$how" = ancestor ] || range="git range-diff $pfrom..$phead $from..$head（rebase の前と後の比較）"
+      rdiff=""
+      if [ "$how" = rebased ]; then
+        # range-diff は claude の読み取り専用のコマンドに入らないので、ここで計算して渡す
+        range="上の range-diff（rebase の前と後の比較）"
+        rdiff="$(git range-diff --no-color "$pfrom..$phead" "$from..$head")" || { echo "git range-diff が失敗したので、レビューしません" >&2; exit 1; }
+        rdiff="
+git range-diff $pfrom..$phead $from..$head（ここから）
+$rdiff
+git range-diff（ここまで）"
+      fi
       prompt="レビュアーとして、再レビューをしてください。前回のレビュー（コミット $phead の時点）の結果を、次の「前回の結果（ここから）」と「前回の結果（ここまで）」の行の間に示します。
 前回の結果（ここから）
 $pbody
-前回の結果（ここまで）
+前回の結果（ここまで）$rdiff
 見るのは次の 2 つだけです: (a) 前回の「直す」の指摘が、$range の修正で直っているか (b) その修正が新しい「直す」に当たる問題を入れていないか。修正の差分の外を新しく探さないでください。前回の結果に「直す」と「参考」の分けが無ければ、前回の指摘をすべて下の規則で仕分け直してから (a) を確かめてください。直っていない前回の「直す」は、今回の「直す」にもう一度書いてください。${rule}最後の行には、「直す」の指摘が残っていなければ「VERDICT: PASS」、あれば「VERDICT: FAIL」とだけ書いてください。"
     else
       prompt="厳しいレビュアーとして、git diff $from...$head（$base との差分）の変更をレビューしてください。バグ、壊れやすい箇所、不要な複雑さ、テストの不足を、重要度順にファイルと行を添えて挙げてください。
@@ -88,14 +99,37 @@ $pbody
     fi ;;
   *) usage ;;
 esac
-# フックは止める（tinymemory の記憶を入れず、差分と計画書だけでレビューさせる。ponytail のフックも止まる）。
-# codex exec は標準入力が端末でないと入力の終わりを待って止まるので、標準入力は渡さない
-codex exec $skip ${tmp:+-o "$tmp"} --sandbox read-only -c model_reasoning_effort=$effort -c features.hooks=false "$prompt" </dev/null || exit
-# レビューの途中で HEAD か作業ツリーが変わったら、レビューした内容とコミットが合わないので保存しない
-if [ -n "$out" ]; then
-  if [ "$(git rev-parse HEAD)" != "$head" ] || ! clean; then
-    echo "レビューの途中で HEAD か作業ツリーが変わったので、結果を保存しません。やり直してください" >&2
-    exit 1
-  fi
-  mv "$tmp" "$out"
+if [ -z "$out" ]; then
+  # フックは止める（tinymemory の記憶を入れず、計画書だけでレビューさせる。ponytail のフックも止まる）。
+  # codex exec は標準入力が端末でないと入力の終わりを待って止まるので、標準入力は渡さない
+  codex exec $skip --sandbox read-only -c model_reasoning_effort=$effort -c features.hooks=false "$prompt" </dev/null
+  exit
 fi
+stop() { notify "レビューが止まりました（$(basename "$(git rev-parse --show-toplevel)")）: $1" 2>/dev/null || true; echo "$1" >&2; exit 1; }
+# 従量課金の経路（API キー・クラウド経由）の環境変数は渡さず、ログインがサブスクのもの（claude.ai か、その長期トークン）かを確かめる
+unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX CLAUDE_CODE_USE_FOUNDRY
+auth="$(claude auth status --json 2>/dev/null | sed -n 's/.*"authMethod": *"\([^"]*\)".*/\1/p')" || auth=""
+case "$auth" in
+  claude.ai|oauth_token) ;;
+  *) stop "Claude にサブスクでログインしていない（authMethod: ${auth:-なし}）。claude auth login でログインしてからやり直す" ;;
+esac
+# --restricted: ユーザー・プロジェクトの settings（フック・プラグイン・許可・apiKeyHelper）を読まない。--strict-mcp-config: MCP も無し。
+# dontAsk: 読み取りだけの Bash（git diff・git log・grep など）は通り、ほかは尋ねずに拒否する。書くツールは持たせない。
+# 記憶も入れない（差分だけでレビューさせる）。依頼文は標準入力で渡す（--tools は続く引数を飲み込む。前回の本文が長くてもよい）
+rc=0
+printf '%s\n' "まずリポジトリの CLAUDE.md と AGENTS.md（あれば）を読んでください。$prompt" |
+  CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 claude -p --model opus --effort $effort --tools Bash,Read,Grep,Glob --permission-mode dontAsk \
+    --restricted --strict-mcp-config --disable-slash-commands --no-session-persistence > "$tmp" || rc=$?
+cat "$tmp"
+[ "$rc" = 0 ] || stop "Claude のレビューが失敗した（rc=$rc）: $(tail -n 1 "$tmp" | cut -c 1-200)。枠が切れたなら、戻ってからやり直す"
+# 途中で終わった本文（枠切れの知らせなど）を結果にしない
+case "$(tail -n 1 "$tmp")" in
+  "VERDICT: PASS"|"VERDICT: FAIL") ;;
+  *) stop "Claude のレビューが VERDICT で終わっていない: $(tail -n 1 "$tmp" | cut -c 1-200)" ;;
+esac
+# レビューの途中で HEAD か作業ツリーが変わったら、レビューした内容とコミットが合わないので保存しない
+if [ "$(git rev-parse HEAD)" != "$head" ] || ! clean; then
+  echo "レビューの途中で HEAD か作業ツリーが変わったので、結果を保存しません。やり直してください" >&2
+  exit 1
+fi
+mv "$tmp" "$out"

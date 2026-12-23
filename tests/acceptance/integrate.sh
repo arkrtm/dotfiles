@@ -37,12 +37,13 @@ esac
 exit 0
 SH
 chmod +x "$T/bin/gh"
-# 偽の codex: -o <file> を受けたら、そのファイルに VERDICT: PASS を書く（codex-review branch が結果を保存する）
-cat > "$T/bin/codex" <<'SH'
+# 偽の claude: サブスクでログインしていて、レビューは VERDICT: PASS を返す（codex-review branch が結果を保存する）
+cat > "$T/bin/claude" <<'SH'
 #!/bin/sh
-while [ $# -gt 0 ]; do [ "$1" = -o ] && printf '指摘なし\nVERDICT: PASS\n' > "$2"; shift; done
+if [ "$1" = auth ]; then echo '{ "authMethod": "claude.ai" }'; exit; fi
+cat >/dev/null; printf '指摘なし\nVERDICT: PASS\n'
 SH
-chmod +x "$T/bin/codex"
+chmod +x "$T/bin/claude"
 # 偽の gitleaks: 引数を gitleaks.log に足して 0（関門の配線を見る）。本物は $T/realgl の包み（検出を見る 4 つだけ。無ければ作らない）
 cat > "$T/bin/gitleaks" <<SH
 #!/bin/sh

@@ -198,10 +198,10 @@ from="$(git rev-parse -q --verify "origin/$base^{commit}")" || fail "origin/$bas
 how="rebase して"; [ "$conf_kind" != pr ] || how="PR を出した後なら git merge origin/$base で取り込み（出す前なら rebase して）、"
 git merge-base --is-ancestor "$from" "$head" || fail "$base が進んでいる。${how}検査・レビューからやり直す"
 
-# 1. このコミットの origin/<base> との差分への Codex のレビューが PASS
+# 1. このコミットの origin/<base> との差分へのレビュー（codex-review branch）が PASS
 review="$(ls "$(git rev-parse --path-format=absolute --git-common-dir)/codex-review/"*-branch-"$from-$head".md 2>/dev/null | tail -n 1)"
-[ -n "$review" ] || fail "今のコミットへの Codex のレビュー（codex-review branch）が無い"
-[ "$(tail -n 1 "$review" | tr -d '[:space:]')" = "VERDICT:PASS" ] || fail "Codex のレビューが PASS でない: $review"
+[ -n "$review" ] || fail "今のコミットへのレビュー（codex-review branch）が無い"
+[ "$(tail -n 1 "$review" | tr -d '[:space:]')" = "VERDICT:PASS" ] || fail "レビューが PASS でない: $review"
 
 # 2. テストや検査を弱めていない（移動も削除として数える。Markdown の文書の説明は数えない）
 # 正規表現の [x] は x の 1 文字に当たる。このファイル自身の差分で止まらないように崩して書く（コメントにも記述をそのまま書かない）。

@@ -1,10 +1,11 @@
 #!/bin/sh
-# codex-review の受け入れ検査: 偽の codex を PATH の先頭に置き、使い方の誤りは終了コード 2、
-# plan と branch は codex exec を読み取り専用の sandbox・effort xhigh（再レビューは high）で、計画書のパス／<ベース>...HEAD と VERDICT を含むプロンプトで呼ぶこと、
+# codex-review の受け入れ検査: 偽の codex と claude を PATH の先頭に置き、使い方の誤りは終了コード 2、
+# plan は codex exec を読み取り専用の sandbox・effort xhigh で、branch は claude -p を読み取りのツールだけ・effort xhigh（再レビューは high）で、
+# 計画書のパス／<ベース>...HEAD と VERDICT を含むプロンプトで呼ぶこと、branch は API キーを渡さず、サブスクのログインでなければ・枠が切れたら知らせて止まること、
 # branch は結果を <共通ディレクトリ>/codex-review/<日時>-branch-<merge-base>-<HEAD>.md に保存すること、
 # 依頼文に「直す」と「参考」の仕分けの規則を含めること、引数なしの branch は integrate setup の base（origin/<base>）と比べ、設定が無ければ 2 で使い方、
 # 2 回目からは、同じ merge-base への結果のうち今の HEAD の祖先で最新のものの本文と <その HEAD>...<HEAD> で再レビューを依頼し、無ければ全体。前回を読めなければ止まること、
-# rebase の後は range-diff で再レビューし、差分の中身が前回の PASS と同じなら codex を呼ばずに結果を引き継ぐこと
+# rebase の後は range-diff で再レビューし、差分の中身が前回の PASS と同じなら claude を呼ばずに結果を引き継ぐこと
 #   sh tests/acceptance/codex.sh      失敗した項目と要約だけ
 #   V=1 sh tests/acceptance/codex.sh  通った項目も
 set -u
@@ -18,26 +19,36 @@ T=""; trap 'trap "" HUP INT TERM; rm -rf ${T:+"$T"}' EXIT
 trap 'exit 1' HUP INT TERM
 T="$(trap '' HUP INT TERM; mktemp -d)"
 mkdir -p "$T/bin"
-# 偽の codex: 引数を 1 行ずつ args に、標準入力を stdin に書く（codex exec は標準入力が端末でないと入力の終わりを待つ）。
-# -o <file> を受けたら、そのファイルに最後のメッセージとして VERDICT: PASS を書く
+# 偽の codex・claude: 引数を 1 行ずつ args に書く。codex は標準入力を stdin に書く（codex exec は標準入力が端末でないと入力の終わりを待つ）。
+# claude は依頼文を標準入力で受けるので args に足し、API キーが渡れば key に書き、VERDICT: PASS を返す
 cat > "$T/bin/codex" <<SH
 #!/bin/sh
-for a in "\$@"; do printf '%s\n' "\$a"; done > "$T/args"
+for a in codex "\$@"; do printf '%s\n' "\$a"; done > "$T/args"
 cat > "$T/stdin"
-while [ \$# -gt 0 ]; do [ "\$1" = -o ] && printf '指摘なし\nVERDICT: PASS\n' > "\$2"; shift; done
+SH
+cat > "$T/bin/claude" <<SH
+#!/bin/sh
+if [ "\$1" = auth ]; then printf '{\n  "loggedIn": true,\n  "authMethod": "%s",\n  "apiProvider": "firstParty"\n}\n' "\${AUTH-claude.ai}"; exit; fi
+for a in claude "\$@"; do printf '%s\n' "\$a"; done > "$T/args"
+cat >> "$T/args"
+[ -z "\${ANTHROPIC_API_KEY:-}\${ANTHROPIC_AUTH_TOKEN:-}\${CLAUDE_CODE_USE_BEDROCK:-}" ] || echo key > "$T/key"
+# LIMIT があれば、枠が切れたときの文だけを返す（終了コードは 0。VERDICT が無い）
+if [ -n "\${LIMIT:-}" ]; then echo "You've hit your limit"; exit 0; fi
+printf '指摘なし\nVERDICT: PASS\n'
 # MOVE があれば、レビューの途中で HEAD を動かす
 [ -z "\${MOVE:-}" ] || git commit -q --allow-empty -m moved
 # FAILRC があれば、結果を書いた後に異常終了する
 [ -z "\${FAILRC:-}" ] || exit 1
 SH
-chmod +x "$T/bin/codex"
+printf '#!/bin/sh\necho "$*" >> "%s/notified"\n' "$T" > "$T/bin/notify"
+chmod +x "$T/bin/codex" "$T/bin/claude" "$T/bin/notify"
 export PATH="$T/bin:$PATH"
 cd "$T" || exit 1
 # branch は git のリポジトリの中で使う: main と、そこから 1 コミット進めた作業ブランチ（dev は別のベース）
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
 git init -q -b main && git commit -q --allow-empty -m base && git branch dev && git checkout -q -b feature/x && git commit -q --allow-empty -m work
-printf '%s\n' bin args stdin x.md err >> .git/info/exclude # 検査の道具は作業ツリーの変更に数えない
+printf '%s\n' bin args stdin key notified x.md err >> .git/info/exclude # 検査の道具は作業ツリーの変更に数えない
 exec </dev/null # 偽の codex が呼んだ側の端末を待たないように（標準入力を渡すかは下の echo leaked で確かめる）
 
 for args in "" foo plan "plan missing.md" branch; do
@@ -54,30 +65,41 @@ triage() { grep -qF '「直す」と「参考」に分けて' "$T/args" && grep 
   && grep -qF '捨てずに「参考」に書く' "$T/args" && grep -qF '具体的な再現（入力・操作 → 誤った結果）を必ず書き' "$T/args"; }
 once() { grep -qF '「直す」はこの回ですべて挙げてください' "$T/args"; } # 初回だけ。再レビューは新しく探さない
 # 全体のレビュー: 再レビューの語が無く、仕分けの規則と「直す」が無ければ PASS
-full() { once && has model_reasoning_effort=xhigh && ! grep -qF '前回の「直す」' "$T/args" && triage && grep -qF '「直す」の指摘がなければ「VERDICT: PASS」' "$T/args"; }
-# フックを止める（tinymemory の記憶を入れず、差分と計画書だけでレビューさせる）
-common() { has exec && has --sandbox && has read-only && has model_reasoning_effort=xhigh && has features.hooks=false; }
+full() { once && asks xhigh && ! grep -qF '前回の「直す」' "$T/args" && triage && grep -qF '「直す」の指摘がなければ「VERDICT: PASS」' "$T/args"; }
+# asks <effort>: claude に、読み取りのツールだけ・尋ねる操作は拒否・ユーザーの設定（フック・プラグイン・許可）と MCP を読まない形で頼む
+asks() { has claude && has -p && has "$1" && has Bash,Read,Grep,Glob && has dontAsk && has --restricted && has --strict-mcp-config && has opus; }
+# フックを止める（tinymemory の記憶を入れず、計画書だけでレビューさせる）
+common() { has codex && has exec && has --sandbox && has read-only && has model_reasoning_effort=xhigh && has features.hooks=false; }
 echo plan > "$T/x.md"
-sh "$CR" plan x.md; rc=$?
+echo leaked | sh "$CR" plan x.md; rc=$?
 [ "$rc" = 0 ] && common && grep -q 'x.md' "$T/args" && ok "plan は計画書のパスを読み取り専用・effort xhigh で渡す" || ng "plan: rc=$rc $(cat "$T/args" 2>/dev/null)"
 has --skip-git-repo-check && ok "plan は git のリポジトリの外でも動く（--skip-git-repo-check）" || ng "plan に --skip-git-repo-check が無い"
 triage && once && ok "plan は仕分けの規則を渡す" || ng "plan に仕分けの規則が無い: $(cat "$T/args" 2>/dev/null)"
-rm -f "$T/args"; sh "$CR" branch main
-common && grep -qF "$(git merge-base main HEAD)...$(git rev-parse HEAD)" "$T/args" && grep -q 'VERDICT: PASS' "$T/args" \
+[ -e "$T/stdin" ] && [ ! -s "$T/stdin" ] && ok "codex に標準入力を渡さない（入力の終わりを待って止まらない）" || ng "codex に標準入力が渡る: $(cat "$T/stdin" 2>/dev/null)"
+rm -f "$T/args"; ANTHROPIC_API_KEY=k ANTHROPIC_AUTH_TOKEN=k CLAUDE_CODE_USE_BEDROCK=1 sh "$CR" branch main
+[ ! -e "$T/key" ] && ok "branch は API キーやクラウド経由の設定を claude に渡さない（従量課金にしない）" || ng "claude に API キーが渡る"
+asks xhigh && grep -qF "$(git merge-base main HEAD)...$(git rev-parse HEAD)" "$T/args" && grep -q 'VERDICT: PASS' "$T/args" \
   && ok "branch は <merge-base>...<HEAD> を SHA で固定して VERDICT と渡す" || ng "branch: $(cat "$T/args" 2>/dev/null)"
 full && ok "branch の初回は全体のレビューを、仕分けの規則と「直す」が無ければ PASS で依頼する" || ng "branch の初回: $(cat "$T/args" 2>/dev/null)"
 saved="$(ls "$T/.git/codex-review/"*-branch-"$(git merge-base main HEAD)-$(git rev-parse HEAD)".md 2>/dev/null)"
 [ "$(printf '%s\n' "$saved" | grep -c .)" = 1 ] && [ "$(tail -n 1 "$saved")" = 'VERDICT: PASS' ] \
   && ok "branch は結果を codex-review/<日時>-branch-<merge-base>-<HEAD>.md に保存する" || ng "branch の結果の保存: $(ls -R "$T/.git/codex-review" 2>&1)"
-rm -f "$T/args"; echo leaked | sh "$CR" branch main
-[ -e "$T/stdin" ] && [ ! -s "$T/stdin" ] && ok "codex に標準入力を渡さない（入力の終わりを待って止まらない）" || ng "codex に標準入力が渡る: $(cat "$T/stdin" 2>/dev/null)"
 rm -f "$T/args"; sh "$CR" branch dev
 grep -q 'dev との差分' "$T/args" && ok "branch <ベース> はそのベースを使う" || ng "branch dev: $(cat "$T/args" 2>/dev/null)"
 
-# Codex が結果を書いた後に異常終了したら、結果を残さない（統合に使わせない）
+# Claude が結果を書いた後に異常終了したら、結果を残さない（統合に使わせない）
 rm -rf "$T/.git/codex-review"; FAILRC=1 sh "$CR" branch main 2>"$T/err"; rc=$?
-[ "$rc" != 0 ] && [ -z "$(ls -A "$T/.git/codex-review" 2>/dev/null)" ] \
-  && ok "Codex が異常終了したら結果を残さない" || ng "異常終了: rc=$rc $(ls -A "$T/.git/codex-review" 2>&1)"
+stopped() { [ "$rc" != 0 ] && [ -z "$(ls -A "$T/.git/codex-review" 2>/dev/null)" ] && [ -s "$T/notified" ]; }
+stopped \
+  && ok "Claude が異常終了したら知らせて止まり、結果を残さない" || ng "異常終了: rc=$rc $(ls -A "$T/.git/codex-review" 2>&1)"
+# 枠が切れて VERDICT の無い文だけが返ったら（終了コード 0 でも）、結果にしない
+rm -f "$T/notified"; LIMIT=1 sh "$CR" branch main >/dev/null 2>"$T/err"; rc=$?
+stopped && grep -qF "hit your limit" "$T/err" && ok "枠が切れたら、理由を知らせて止まる" || ng "枠切れ: rc=$rc $(cat "$T/err")"
+# サブスクのログインでなければ（API キーのログイン・未ログイン）、claude に頼まずに止まる
+for a in api_key third_party none ""; do
+  rm -f "$T/notified" "$T/args"; AUTH="$a" sh "$CR" branch main 2>"$T/err"; rc=$?
+  stopped && [ ! -e "$T/args" ] && ok "authMethod が ${a:-空} なら、頼まずに止まる" || ng "authMethod=$a: rc=$rc $(cat "$T/err")"
+done
 # 未コミットの変更があると、レビューする内容がコミットと違うので実行しない
 git config status.showUntrackedFiles no
 echo dirty > d; rm -f "$T/args"; sh "$CR" branch main 2>"$T/err"; rc=$?
@@ -102,7 +124,7 @@ printf '別のブランチの指摘\nVERDICT: PASS\n' > "$d/20991231-235959-bran
 git commit -q --allow-empty -m fix; h1="$(git rev-parse HEAD)"
 # again <前回の本文の 1 行> <前回の HEAD> <今の HEAD>: 再レビューの依頼（前回の本文を依頼文に入れ、分けが無い前回は仕分け直させる）
 again() { grep -qxF "$1" "$T/args" && grep -qF "$2...$3" "$T/args" && ! grep -qF "$from...$3" "$T/args" && ! grep -qF '別のブランチの指摘' "$T/args" \
-  && grep -qF '前回の「直す」' "$T/args" && grep -qF '仕分け直して' "$T/args" && triage && ! once && has model_reasoning_effort=high && grep -qF 'VERDICT: PASS' "$T/args"; }
+  && grep -qF '前回の「直す」' "$T/args" && grep -qF '仕分け直して' "$T/args" && triage && ! once && asks high && grep -qF 'VERDICT: PASS' "$T/args"; }
 rm -f "$T/args"; sh "$CR" branch main
 again '前回の指摘 A' "$h0" "$h1" && ok "2 回目は前回の本文と <前回の HEAD>...<HEAD> の再レビュー（別のブランチの新しい結果は使わない）" || ng "2 回目: $(cat "$T/args" 2>/dev/null)"
 rm -f "$T/args"; sh "$CR" branch main
@@ -121,10 +143,10 @@ printf '本文だけ\n' > "$d/20991231-235957-branch-$from-$h1.md"
 rm -f "$T/args"; sh "$CR" branch main
 full && grep -qF "$from...$h2" "$T/args" && ok "VERDICT 付きの祖先の結果が無ければ全体のレビュー" || ng "VERDICT 付きが無い: $(cat "$T/args" 2>/dev/null)"
 rm -f "$d/20991231-235957-branch-$from-$h1.md"; mv "$d".keep/* "$d/"; rmdir "$d.keep"
-# 前回の結果を読めない（ここではディレクトリ）なら、codex を呼ばず、保存もせずに失敗する
+# 前回の結果を読めない（ここではディレクトリ）なら、claude を呼ばず、保存もせずに失敗する
 mkdir "$d/20991231-235958-branch-$from-$h1.md"; n0="$(ls -A "$d" | wc -l)"
 rm -f "$T/args"; sh "$CR" branch main 2>"$T/err"; rc=$?
-[ "$rc" != 0 ] && [ ! -e "$T/args" ] && [ "$(ls -A "$d" | wc -l)" = "$n0" ] && ok "前回の結果を読めなければ、codex を呼ばず保存もしない" || ng "前回を読めない: rc=$rc $(cat "$T/err") $(ls -A "$d")"
+[ "$rc" != 0 ] && [ ! -e "$T/args" ] && [ "$(ls -A "$d" | wc -l)" = "$n0" ] && ok "前回の結果を読めなければ、claude を呼ばず保存もしない" || ng "前回を読めない: rc=$rc $(cat "$T/err") $(ls -A "$d")"
 rmdir "$d/20991231-235958-branch-$from-$h1.md"
 # 比較元（merge-base）が変われば、前回の結果があっても全体のレビュー
 rm -f "$T/args"; sh "$CR" branch "$h0"
@@ -149,11 +171,11 @@ adv g; git rebase -q main; z1="$(git rev-parse HEAD)"; mb1="$(git rev-parse main
 rm -f "$T/args"; sh "$CR" branch main > "$T/err"; rc=$?
 r="$(ls "$d"/*-branch-"$mb1-$z1".md 2>/dev/null)"
 [ "$rc" = 0 ] && [ ! -e "$T/args" ] && [ -n "$r" ] && [ "$(tail -n 1 "$r")" = 'VERDICT: PASS' ] && grep -qF "$z0" "$r" \
-  && ok "rebase しただけ（差分が同じ）なら、codex を呼ばず前回の PASS を今の HEAD の結果にする" || ng "rebase だけ: rc=$rc $(cat "$T/args" "$T/err" 2>/dev/null)"
+  && ok "rebase しただけ（差分が同じ）なら、claude を呼ばず前回の PASS を今の HEAD の結果にする" || ng "rebase だけ: rc=$rc $(cat "$T/args" "$T/err" 2>/dev/null)"
 # rebase して中身も変えた（空白だけでも）: range-diff で再レビュー
 adv g2; git rebase -q main; sed 's/^7$/7 /' f > f2 && mv f2 f; git commit -q -a --amend --no-edit; z2="$(git rev-parse HEAD)"
 rm -f "$T/args"; sh "$CR" branch main
-grep -qF "git range-diff $mb1..$z1 $(git rev-parse main)..$z2" "$T/args" && ! once && has model_reasoning_effort=high && grep -qF '前回の「直す」' "$T/args" \
+grep -qF "git range-diff $mb1..$z1 $(git rev-parse main)..$z2" "$T/args" && ! once && asks high && grep -qF -- '-+7' "$T/args" && grep -qF '前回の「直す」' "$T/args" \
   && ok "rebase して中身も変えたら（空白だけでも）、range-diff で再レビュー" || ng "rebase と変更: $(cat "$T/args" 2>/dev/null)"
 # 前回が FAIL なら、差分が同じでも引き継がない
 r="$(ls "$d"/*-"$z2".md)"; printf '指摘 Z\nVERDICT: FAIL\n' > "$r"; adv g3; git rebase -q main

@@ -12,7 +12,7 @@
 - `claude-env` — SessionStart のフック。Bash ツールが毎回読む CLAUDE_ENV_FILE に、mise の shims を PATH の先頭に置く行を足す（Bash ツールは Claude Code を起動したシェルの PATH を使い回すので、呼ばれた場所の Node などの版を shims に決めさせる。Windows は windows/posix/hook env が同じことをする）
 - `agent-pane <start|stop|cleanup|view>` — サブエージェントのフック。herdr の中で、サブエージェントの進みをメインの右の列の pane に出す（同時に 3 つまで。pane の名前に役割・モデル・effort）
 - `notify MESSAGE` — エージェントが止めた理由を `~/.local/state/agent-notify.log` に記録して標準エラーに出す（外部には送らない。スマホへは Claude Code mobile が届ける）
-- `codex-review` — Codex のレビュー（`config/codex/README.md`）
+- `codex-review` — 計画とブランチのレビュー（計画は Codex、ブランチは `claude -p`。`config/codex/README.md`）
 
 ## integrate setup
 
