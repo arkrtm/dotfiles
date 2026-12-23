@@ -16,6 +16,7 @@ chmod go-w "$HOME/.local/share/zsh" "$HOME/.local/share/zsh/site-functions"
 [ -n "${WSL_DISTRO_NAME:-}" ] || exit 0
 link() { # <先> <名前>
   dst="$HOME/.local/bin/$2"
+  if [ -e "$dst" ] && [ ! -L "$dst" ]; then bak="$dst.bak.$(date +%Y%m%d%H%M%S)"; mv "$dst" "$bak"; echo "backup: $dst -> $bak"; fi
   [ "$(readlink "$dst" 2>/dev/null)" = "$1" ] || { ln -sfn "$1" "$dst" && echo "link:   $dst -> $1"; }
 }
 ps=""; yank=""

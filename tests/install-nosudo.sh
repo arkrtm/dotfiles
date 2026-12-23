@@ -121,6 +121,8 @@ if [ "${1:-}" = --in-container ]; then
   cp -R /src /home/u/dotfiles && chown -R u:u /home/u/dotfiles
   # 既存の config.toml: テンプレートに無い表（承認・信頼・[other]）が値ごと残ること
   mkdir -p /home/u/.codex && printf 'model = "old"\n\n[projects."/x"]\ntrust_level = "trusted"\n\n[hooks.state."a:session_start:0:0"]\ntrusted_hash = "sha256:aa"\n\n[other]\nk = 1\n' > /home/u/.codex/config.toml && chown -R u:u /home/u/.codex
+  # 前の install.sh が作った、origin の無い古い clone からも、宣言したコミットになること
+  su - u -c 'd=~/.local/share/zsh/plugins/zsh-autosuggestions; git init -q "$d" && git -C "$d" fetch -q --depth 1 https://github.com/zsh-users/zsh-autosuggestions.git c3d4e576c9c86eac62884bd47c01f6faed043fc5 && git -C "$d" checkout -q --detach FETCH_HEAD'
   for run in 1 2; do # 2 回目は「再実行しても安全」の確認
     su - u -c "sh ~/dotfiles/install.sh" >/tmp/install.log 2>&1 || { tail -40 /tmp/install.log; echo "FAIL install.sh（$run 回目）が失敗した"; exit 1; }
     # 想定外の warning / error は失敗にする

@@ -50,12 +50,31 @@ printf '%s\n' "$status" | awk -F '"' '$2 == "target" { t = $4 } $2 == "mode" { m
       echo "backup: $dst -> $bak"
     fi
   done
-dotf dot apply --yes
+# 結合する設定は、書き換わったときだけ元の中身を残す
+codex="$HOME/.codex/config.toml"
+if [ -f "$codex" ] && awk '/^[[:space:]]*\[/ { t = /^[[:space:]]*\[mcp_servers\.linear\]/ } t && /^[[:space:]]*command[[:space:]]*=/ { f = 1 } END { exit !f }' "$codex"; then
+  echo "install.sh: $codex の [mcp_servers.linear] が command 方式なので止まる（url 方式と混ざると Codex が起動しない。この表を消してから再実行する）" >&2
+  exit 1
+fi
+for f in "$codex" "$HOME/.pi/agent/settings.json"; do [ ! -f "$f" ] || cp -p "$f" "$f.before"; done
+rc=0; dotf dot apply --yes || rc=$?
+for f in "$codex" "$HOME/.pi/agent/settings.json"; do
+  [ -f "$f.before" ] || continue
+  if cmp -s "$f" "$f.before"; then rm -f "$f.before"; continue; fi
+  bak="$f.bak.$(date +%Y%m%d%H%M%S)"; [ ! -e "$bak" ] || bak="$bak.$$"
+  mv "$f.before" "$bak"; echo "backup: $f -> $bak"
+done
+[ "$rc" = 0 ] || exit "$rc"
 sh "$DOTFILES/setup/links.sh"
 # リンクと設定だけを置きたい時（検査。pull の後の反映も）はここで終わる
 [ -z "${DOTFILES_LINKS_ONLY:-}" ] || exit 0
 
 # 3. zsh のプラグイン。取得の失敗は致命にしない（オフラインでも続ける。zshrc はファイルがあるときだけ読み、再実行で入る）
+# 前の install.sh が作った clone には origin が無く、mise が更新を拒むので足す
+for n in zsh-autosuggestions zsh-syntax-highlighting; do
+  d="$HOME/.local/share/zsh/plugins/$n"
+  [ ! -d "$d/.git" ] || git -C "$d" remote get-url origin >/dev/null 2>&1 || git -C "$d" remote add origin "https://github.com/zsh-users/$n.git"
+done
 dotf bootstrap repos apply --yes || echo "warning: zsh のプラグインを取得できなかった（続行）"
 # 4. 道具。lock の版だけを入れる（lock に無い道具・checksum の合わない配布物は入れず止まる）
 dotf install --yes --locked

@@ -57,6 +57,8 @@ chk "WSL: powershell.exe を ~/.local/bin にリンクする" \
 chk "WSL: winget の win32yank.exe を ~/.local/bin にリンクする" test "$(readlink "$T/h1/.local/bin/win32yank.exe")" = "$YANK"
 o2="$(run "$T/h1" Test)"
 case "$o2" in *link:*|*warning*|*created*) ng "WSL: 2 回目は何も出さない: $o2" ;; *) ok "WSL: 2 回目は何も出さない" ;; esac
+rm "$T/h1/.local/bin/win32yank.exe"; echo mine > "$T/h1/.local/bin/win32yank.exe"; run "$T/h1" Test >/dev/null
+chk "WSL: 手で置いた実ファイルは退避する" test "$(cat "$T/h1/.local/bin/"win32yank.exe.bak.*)" = mine -a -L "$T/h1/.local/bin/win32yank.exe"
 rm "$YANK"
 o3="$(run "$T/h2" Test)"
 case "$o3" in *warning:*win32yank*winget*) w=1 ;; *) w= ;; esac

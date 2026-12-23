@@ -23,8 +23,10 @@ mkdir -p "$HOME/.config/tmux" "$HOME/.claude/skills/other"; echo old > "$HOME/.c
 ln -s /nonexistent "$HOME/.zshrc"
 echo other > "$HOME/.claude/skills/other/SKILL.md"
 mkdir -p "$HOME/.pi/agent"; echo '{"mine": 1}' > "$HOME/.pi/agent/settings.json"
+mkdir -p "$HOME/.codex"; echo 'model = "old"' > "$HOME/.codex/config.toml"
 # この検査は worktree からも流すので、一時 HOME に限って worktree からの実行を許す
-out1="$(DOTFILES_LINKS_ONLY=1 DOTFILES_ALLOW_WORKTREE=1 sh "$DOTFILES/install.sh")"
+out1="$(DOTFILES_LINKS_ONLY=1 DOTFILES_ALLOW_WORKTREE=1 sh "$DOTFILES/install.sh" 2>&1)"
+case "$out1" in *created*) ;; *) ng "初回の出力に created が無い（再実行の検査が意味を失う）" ;; esac
 case "$out1" in *done.*) ng "install.sh がリンクだけで止まらなかった（DOTFILES_LINKS_ONLY）" ;; *) ok "install.sh はリンクだけで止まる（DOTFILES_LINKS_ONLY）" ;; esac
 
 # dotfiles.toml のリンクがすべて置かれているか
@@ -43,6 +45,8 @@ grep -q '"packages"' "$HOME/.pi/agent/settings.json" && grep -q '"mine": 1' "$HO
 case "$(ls -ld "$HOME/.ssh")" in drwx------*) ok ".ssh は 700" ;; *) ng ".ssh の権限: $(ls -ld "$HOME/.ssh")" ;; esac
 
 [ "$(cat "$HOME/.config/tmux/"tmux.conf.bak.* 2>/dev/null)" = old ] && ok "既存ファイルは *.bak.<日時> に中身ごと退避される" || ng "既存ファイルが退避されていない"
+[ "$(cat "$HOME/.codex/"config.toml.bak.* 2>/dev/null)" = 'model = "old"' ] && [ "$(cat "$HOME/.pi/agent/"settings.json.bak.* 2>/dev/null)" = '{"mine": 1}' ] \
+  && ok "結合で書き換わる設定も、元の中身を退避する" || ng "結合する設定の退避: $(ls -A "$HOME/.codex" "$HOME/.pi/agent" | tr '\n' ' ')"
 find "$HOME" -maxdepth 1 -type l -name '.zshrc.bak.*' | grep -q . && ok "既存のシンボリックリンク（ぶら下がりでも）も退避される" || ng "既存のリンクが退避されていない"
 
 # 各リンク元が実在するか（宣言の書き間違いを検出）
@@ -80,6 +84,18 @@ miss="$(cd "$DOTFILES/config/pi" && for f in extensions/*.ts agents/*.md; do [ -
 # 再実行しても何も起きない（べき等）: 2 回目の出力に created / backup: が無い
 out=$(DOTFILES_LINKS_ONLY=1 DOTFILES_ALLOW_WORKTREE=1 sh "$DOTFILES/install.sh" 2>&1)
 case "$out" in *created*|*backup:*) ng "再実行でリンクや退避が発生した: $out" ;; *) ok "再実行しても何も起きない（べき等）" ;; esac
+[ "$(ls "$HOME/.codex/"*.bak.* "$HOME/.pi/agent/"*.bak.* | wc -l | tr -d ' ')" = 2 ] && ok "変わらない設定は退避しない" || ng "再実行で退避が増えた"
+cp "$HOME/.codex/config.toml" "$T/keep"
+for x in '[mcp_servers.linear]\ncommand = "npx"\n' '[mcp_servers.node]\ncommand = "n"\n[mcp_servers.linear]\nurl = "https://mcp.linear.app/mcp"\n'; do
+  # shellcheck disable=SC2059 # \n を改行にする
+  printf "$x" > "$HOME/.codex/config.toml"; cp "$HOME/.codex/config.toml" "$T/x"; rc=0
+  DOTFILES_LINKS_ONLY=1 DOTFILES_ALLOW_WORKTREE=1 sh "$DOTFILES/install.sh" >/dev/null 2>&1 || rc=$?
+  case "$x" in
+    *npx*) [ "$rc" != 0 ] && cmp -s "$T/x" "$HOME/.codex/config.toml" && ok "command 方式の linear は、書かずに止まる" || ng "command 方式の linear: rc=$rc" ;;
+    *) [ "$rc" = 0 ] && ok "ほかの表の command では止まらない" || ng "ほかの表の command: rc=$rc" ;;
+  esac
+done
+cp "$T/keep" "$HOME/.codex/config.toml"
 [ "$(cat "$B")" = on ] && ok "既にある band のファイル（on）は再実行でも書き換えない" || ng "既にある band のファイルが書き換わった: $(cat "$B")"
 
 [ "$(cat "$HOME/.gitconfig")" = "[user]" ] && ok "既にある ~/.gitconfig は書き換えない" || ng ".gitconfig が書き換わった"
