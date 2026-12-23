@@ -67,4 +67,4 @@ paseo daemon pair --relay      # 中継を有効にし、QR コードを出す�
 ## 限界
 
 - pi は起動した人の権限で動く。auto mode と guard は抑止で、隔離ではない（スクリプトの中のコマンドは見えない）。分類モデルは間違えることがあり、判定のたびに ChatGPT の枠を少し使う
-- Windows 本体では、`bash` ツールと `!` は Git Bash で動く。導入は [windows/README.md](../../windows/README.md)
+- Windows 本体では、`bash` ツールと `!` は Git Bash で動く。`python` ツールの Python が自分で落ちたとき、そこから起動した子は残る（時間切れと中断では止まる）。導入は [windows/README.md](../../windows/README.md)
