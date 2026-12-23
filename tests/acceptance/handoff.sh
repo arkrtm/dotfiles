@@ -161,7 +161,7 @@ SH
 else skip "tmux の中の handoff（tmux が無い）"
 fi
 # 外では、続きを tinymemory next に預ける（古い tinymemory には無いので、失敗したら人に送ってもらう）
-printf '#!/bin/sh\n[ "$1" = next ] && echo "$2" > "%s"\n' "$T/next" > "$T/bin/tinymemory"; chmod +x "$T/bin/tinymemory"
+printf '#!/bin/sh\n[ "$*" = next ] && cat > "%s"\n' "$T/next" > "$T/bin/tinymemory"; chmod +x "$T/bin/tinymemory"
 handoff "預ける続き" 2>"$T/err"; rc=$?
 [ "$rc" = 1 ] && [ "$(cat "$T/next")" = "預ける続き" ] && grep -q '続けて' "$T/err" && ok "外では続きを tinymemory に預ける" || ng "預ける: rc=$rc $(cat "$T/err")"
 

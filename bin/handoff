@@ -95,7 +95,7 @@ esac
 
 [ -n "${1:-}" ] || { echo "usage: handoff <続きの指示>" >&2; exit 2; }
 if ! inside; then
-  if tinymemory next "$1" >/dev/null 2>&1; then echo "herdr・tmux の外なので自動では続けない。人が /clear して「続けて」と言う（続きは預けた）" >&2
+  if printf '%s' "$1" | tinymemory next >/dev/null 2>&1; then echo "herdr・tmux の外なので自動では続けない。人が /clear して「続けて」と言う（続きは預けた）" >&2
   else echo "herdr・tmux の外なので自動では続けない。人が /clear して、続きの指示を送る" >&2; fi
   exit 1
 fi
