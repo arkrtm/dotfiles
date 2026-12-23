@@ -84,6 +84,10 @@ if command -v luac >/dev/null 2>&1; then
 else skip "wezterm.lua の構文（luac が無い）"
 fi
 
+# ---- 共通の指示は毎回の文脈に入るので、大きさに上限を置く（超えたら、足した分だけ引く。上限は上げない）
+n="$(wc -c < "$ROOT/config/agents/AGENTS.md" | tr -d ' ')"
+[ "$n" -le 16384 ] && ok "AGENTS.md は 16 KiB まで（$n バイト）" || ng "AGENTS.md が 16 KiB を超えた（$n バイト）"
+
 # ---- Claude Code の skill: frontmatter（---、name がディレクトリ名、description）
 for f in "$ROOT"/config/agents/skills/*/SKILL.md; do
   n="$(basename "$(dirname "$f")")"

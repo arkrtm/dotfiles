@@ -13,7 +13,7 @@ $ErrorActionPreference = 'Stop'
 try { [Console]::InputEncoding = [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false) } catch { }
 $OutputEncoding = [Text.UTF8Encoding]::new($false)
 
-# mise 本体の版。install.sh の MISE_VERSION と同じ（上げ方は README の「版の固定と更新」）
+# mise 本体の版。install.sh の MISE_VERSION と同じ（上げ方は config/mise/README.md の「版の固定と更新」）
 $MiseVersion = 'v2026.11.3'
 
 $DOTFILES = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..')).TrimEnd('\')
@@ -69,8 +69,10 @@ $Links = @(
   @{ Src = 'config/agents/skills/issue'; Dst = "$H\.claude\skills\issue"; Dir = $true }
   @{ Src = 'config/agents/skills/wrap-up'; Dst = "$H\.claude\skills\wrap-up"; Dir = $true }
   @{ Src = 'config/agents/skills/handoff'; Dst = "$H\.claude\skills\handoff"; Dir = $true }
+  @{ Src = 'config/agents/skills/grill'; Dst = "$H\.claude\skills\grill"; Dir = $true }
   @{ Src = 'config/agents/skills/issue'; Dst = "$H\.agents\skills\issue"; Dir = $true }
   @{ Src = 'config/agents/skills/wrap-up'; Dst = "$H\.agents\skills\wrap-up"; Dir = $true }
+  @{ Src = 'config/agents/skills/grill'; Dst = "$H\.agents\skills\grill"; Dir = $true }
   @{ Src = 'ssh/config'; Dst = "$H\.ssh\config" }
   # CurrentUserAllHosts（pwsh のどのホストでも読む）
   @{ Src = 'windows/powershell/profile.ps1'; Dst = "$Documents\PowerShell\profile.ps1" }

@@ -22,8 +22,10 @@ BeforeDiscovery {
     @{ Src = 'config/agents/skills/issue'; Dst = '.claude/skills/issue' }
     @{ Src = 'config/agents/skills/wrap-up'; Dst = '.claude/skills/wrap-up' }
     @{ Src = 'config/agents/skills/handoff'; Dst = '.claude/skills/handoff' }
+    @{ Src = 'config/agents/skills/grill'; Dst = '.claude/skills/grill' }
     @{ Src = 'config/agents/skills/issue'; Dst = '.agents/skills/issue' }
     @{ Src = 'config/agents/skills/wrap-up'; Dst = '.agents/skills/wrap-up' }
+    @{ Src = 'config/agents/skills/grill'; Dst = '.agents/skills/grill' }
     @{ Src = 'ssh/config'; Dst = '.ssh/config' }
     @{ Src = 'windows/powershell/profile.ps1'; Dst = 'Documents/PowerShell/profile.ps1' }
     @{ Src = 'windows/terminal/dotfiles.json'; Dst = 'AppData/Local/Microsoft/Windows Terminal/Fragments/dotfiles/dotfiles.json' }

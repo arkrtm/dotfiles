@@ -73,7 +73,7 @@ check "SessionStart（clear）に agent-pane cleanup" [ "$(jq -r '.hooks.Session
 check "SessionEnd に agent-pane cleanup" sh -c "printf '%s\n' \"\$1\" | grep -qx '\$HOME/.local/bin/agent-pane cleanup'" _ "$(hk SessionEnd)"
 
 # ---- skill は issue・wrap-up・handoff。dotfiles.tomlにある。グローバルの gitignore も
-check "config/agents/skills は handoff・issue・wrap-up だけ" [ "$(ls "$ROOT/config/agents/skills" | tr '\n' ' ')" = "handoff issue wrap-up " ]
+check "config/agents/skills は grill・handoff・issue・wrap-up だけ" [ "$(ls "$ROOT/config/agents/skills" | tr '\n' ' ')" = "grill handoff issue wrap-up " ]
 links="$(sh "$ROOT/tests/links.sh")"
 check "dotfiles.tomlを読めた" [ -n "$links" ]
 for s in issue wrap-up; do
@@ -125,10 +125,11 @@ rule "グローバル指示の読み替え: 選択肢での質問" "$C" '選択�
 rule "グローバル指示の読み替え: 会話の区切り" "$C" '会話の区切り' '`/clear`' 'handoff skill' '`/new`'
 rule "グローバル指示: Python は uv" "$C" 'Python' '`uv`' '`uv run`'
 rule "グローバル指示: 作業中の保存は relay" "$C" 'remember skill' '--tags relay' '`ARK-nn` で始める'
+rule "グローバル指示: 2 回目の指摘は機械的に防ぐ" "$C" '2 回目なら' 'lint' 'テスト'
 # レビュー
 rule "グローバル指示: 指摘は「直す」と「参考」に分け、FAIL は「直す」だけ" "$C" 'codex-review' '「直す」と「参考」に分ける' 'FAIL の理由になるのは「直す」だけ'
-rule "グローバル指示: 起こりにくい入力は「参考」" "$C" '実際には起こりにくい' '「参考」'
-rule "グローバル指示: 既存の振る舞いの退行は入力が珍しくても「直す」、要件で変えた振る舞いと対象の環境の外は「参考」" "$C" '既存の振る舞いの退行' '入力が珍しくても「直す」' '要件で変えると決めた振る舞い' '対象の環境の外' '書かれていなければ検査が動く環境' '捨てずに「参考」に書く'
+rule "codex-review の分け方: 起こりにくい入力は「参考」" "$ROOT/bin/codex-review" '実際には起こりにくい' '「参考」'
+rule "codex-review の分け方: 既存の振る舞いの退行は入力が珍しくても「直す」、要件で変えた振る舞いと対象の環境の外は「参考」" "$ROOT/bin/codex-review" '既存の振る舞いの退行' '入力が珍しくても「直す」' '要件で変えると決めた振る舞い' '対象の環境の外' '書かれていなければ検査が動く環境' '捨てずに「参考」に書く'
 rule "グローバル指示: 計画のレビューは 1 回だけ" "$C" 'codex-review plan <計画書>' '1 回だけ' 'やり直さない'
 rule "グローバル指示: ブランチのレビューは PASS まで、2 回目からは前回の指摘と差分" "$C" '`codex-review branch`' 'origin/<integrate setup の base>' 'VERDICT: PASS' '前回の「直す」が直ったか' 'その後の修正の差分だけ'
 rule "グローバル指示: 「参考」は issue の本文に" "$C" '「参考」の指摘は直さず' 'issue の本文に書く'
@@ -208,15 +209,17 @@ rule "wrap-up: 次の作業の決め方（先にマージ待ちの PR → 示さ
 rule "wrap-up: マージ待ちの PR（マージ済みは片づけ、閉じられたら止め、応えていない指摘・落ちた CI・衝突は再開）" "$WU" 'マージ待ちの PR:' 'In Review' '`MERGED`' 'この 5 の 1〜4' '`CLOSED`（マージされていない）' '止めて人に聞く' '人の指摘（読み方は issue の skill の 6）' '`gh pr checks feature/<作業内容>`' '`CONFLICTING`' '`/issue ARK-nn` で再開'
 rule "wrap-up: 再開はまだ応えていない指摘と CI に限る（最後の「PR を確認した（<時刻>）」の時刻より後）" "$WU" 'まだ応えていない' '「PR を確認した（<時刻>）」' 'その時刻より後に付いた人の指摘' 'その時刻より後に落ちた CI' 'そのコメントが無ければすべて'
 absent "wrap-up: 指摘の判定にコミットの時刻を使わない" "$WU" 'PR の最新のコミット'
-rule "wrap-up: 次の作業の始め方" "$WU" 'handoff skill' '`/clear`' '`/new`' '`/issue ARK-nn`' 'herdr の中なら' 'そのリポジトリで新しいセッション'
+rule "wrap-up: 次の作業の始め方" "$WU" 'handoff skill' '`/clear`' '`/new`' '`/issue ARK-nn`' 'herdr か tmux の中なら' 'そのリポジトリで新しいセッション'
 absent "wrap-up は git branch -d を使わない（base と元のブランチが違うと拒むため）" "$WU" 'git branch -d'
+rule "issue: 設計の前にユーザーの案を聞く（飛ばせる）" "$IS" 'ユーザーの案を 3 行' '「飛ばす」'
+rule "grill: 人が呼んだときだけ" "$ROOT/config/agents/skills/grill/SKILL.md" 'disable-model-invocation: true'
 rule "handoff: description に統合の後の次の issue" "$HO" 'description:' '統合の後に次の issue を始める'
 rule "handoff: 次の issue は /issue から" "$HO" '次の issue の番号' '`/issue ARK-nn` から始める'
 rule "handoff: 保存は relay" "$HO" 'remember skill' '--tags relay'
 # 文書
 rule "dotfiles の CLAUDE.md: 開発の手順は superpowers" "$ROOT/CLAUDE.md" '開発の手順はプラグイン superpowers'
 rule "dotfiles の CLAUDE.md: コミットの前の検査" "$ROOT/CLAUDE.md" 'sh tests/static.sh' 'sh tests/install.sh' 'sh tests/acceptance.sh'
-rule "config/codex/README.md: codex-review の仕分けと再レビュー" "$ROOT/config/codex/README.md" '「直す」' '「参考」' '<その HEAD>...<HEAD>'
+rule "config/codex/README.md: codex-review の再レビュー" "$ROOT/config/codex/README.md" '「直す」' '<その HEAD>...<HEAD>'
 rule "config/claude/README.md: superpowers の入れ方" "$ROOT/config/claude/README.md" 'claude plugin install superpowers@claude-plugins-official'
 
 # ---- config/claude/README.md の新しい端末の手順（LIVE が実行する）
