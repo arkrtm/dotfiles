@@ -1,4 +1,5 @@
 {
+  "language": "japanese",
   "cleanupPeriodDays": 365,
   "permissions": {
     "allow": [
@@ -177,6 +178,11 @@
           {
             "type": "command",
             "command": "$HOME/.local/bin/agent-status done",
+            "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "$HOME/.local/bin/japanese-check",
             "timeout": 5
           }
         ]

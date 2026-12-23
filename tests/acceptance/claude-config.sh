@@ -50,7 +50,7 @@ check "settings.json の model が opus[1m]（claude plugin が書き換える�
 check "settings.json の modelSettings の claude-opus-5-6 の effortLevel が medium" [ "$(jq -r '.modelSettings["claude-opus-5-6"].effortLevel' "$S")" = medium ]
 check "statusLine は ~/.claude/statusline.sh" [ "$(jq -r '.statusLine | "\(.type) \(.command)"' "$S")" = 'command $HOME/.claude/statusline.sh' ]
 # check・fmt のフック（scripts/check・scripts/fmt の決まり）と bare の pre-receive はやめた
-check "Stop のフックは agent-status だけ（check.sh が無い）" [ "$(jq -r '.hooks.Stop[].hooks[].command' "$S")" = '$HOME/.local/bin/agent-status done' ]
+check "Stop のフックは agent-status と japanese-check だけ（check.sh が無い）" [ "$(jq -r '.hooks.Stop[].hooks[].command' "$S" | tr '\n' ' ')" = '$HOME/.local/bin/agent-status done $HOME/.local/bin/japanese-check ' ]
 check "settings.json のフックに check.sh・fmt.sh が無い" sh -c "! jq -r '.hooks[][].hooks[].command' '$S' | grep -qE 'check\.sh|fmt\.sh'"
 # integrate setup の無いリポジトリでは会話の始まりに案内し、編集を止める
 check "SessionStart に integrate-hook session-start" sh -c "jq -r '.hooks.SessionStart[].hooks[].command' '$S' | grep -qx '\$HOME/.local/bin/integrate-hook session-start'"
@@ -63,6 +63,7 @@ check "config/claude/hooks・pre-receive とその検査が無い" \
 hk() { jq -r --arg e "$1" '.hooks[$e][]? | .hooks[].command' "$S"; }
 check "remoteControlAtStartup が true" [ "$(jq -r '.remoteControlAtStartup' "$S")" = true ]
 check "PostToolUse（全ツール）に context-nudge" [ "$(jq -r '.hooks.PostToolUse[] | select(.matcher == null) | .hooks[].command' "$S" | grep -c '^\$HOME/.local/bin/context-nudge$')" = 1 ]
+check "応答の言語は日本語" [ "$(jq -r .language "$S")" = japanese ]
 check "SubagentStart に agent-pane start" sh -c "printf '%s\n' \"\$1\" | grep -qx '\$HOME/.local/bin/agent-pane start'" _ "$(hk SubagentStart)"
 check "SubagentStop に agent-pane stop" sh -c "printf '%s\n' \"\$1\" | grep -qx '\$HOME/.local/bin/agent-pane stop'" _ "$(hk SubagentStop)"
 check "SessionStart（startup・resume・clear・fork）に handoff --session-start（compact は同じセッションなので含めない）" \
