@@ -14,6 +14,8 @@ ng() { echo "FAIL $1"; fail=1; }
 skip() { echo "省いた $1"; }
 chk() { n="$1"; shift; if "$@"; then ok "$n"; else ng "$n"; fi; }
 
+# HOME を替えると mise の shim が設定を読めないので、替える前に本物の場所を PATH の先頭に入れる
+for t in jq node pi; do p="$(mise which "$t" 2>/dev/null || command -v "$t")" && PATH="$(dirname "$p"):$PATH"; done
 T=""; trap 'trap "" HUP INT TERM; rm -rf ${T:+"$T"}' EXIT
 trap 'exit 1' HUP INT TERM
 T="$(trap '' HUP INT TERM; mktemp -d)"
@@ -32,7 +34,8 @@ for r in plan impl verify explore; do chk "役の名前: $r" grep -qx "name: $r"
 
 # 拡張は TypeScript のまま読むので、型を外せる node（22.18 以降）が要る
 if node -e 'process.exit(process.features.typescript ? 0 : 1)' 2>/dev/null; then
-  mkdir "$T/g"; o="$(HOME="$T/g" NODE_NO_WARNINGS=1 node "$ROOT/tests/pi/guard.mjs" "$P/extensions/guard.ts" 2>&1)" && ok "guard の判定" || ng "guard の判定: $o"
+  mkdir "$T/real"; ln -s real "$T/g" # HOME がリンクでも守る
+  o="$(HOME="$T/g" NODE_NO_WARNINGS=1 node "$ROOT/tests/pi/guard.mjs" "$P/extensions/guard.ts" 2>&1)" && ok "guard の判定" || ng "guard の判定: $o"
   [ -z "${V:-}" ] || printf '%s\n' "$o"
 else skip "guard の判定（TypeScript を読める node が無い）"
 fi

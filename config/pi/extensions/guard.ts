@@ -39,21 +39,23 @@ export function toPath(p: string, cwd: string): string {
 	}
 }
 
+/** ホームの下なら、ホームからのパス。ホームがリンクのとき、toPath はリンクの先を返すので両方と比べる */
+function inHome(path: string): string | undefined {
+	const home = [homedir(), toPath("~", "/")].find((h) => path.startsWith(`${h}/`));
+	return home && path.slice(home.length + 1);
+}
+
 export function isSecret(path: string): boolean {
 	const name = basename(path);
 	if (/^\.env(\..+)?$/.test(name)) return !/^\.env\.(example|sample|template)$/.test(name);
 	if (/\.(pem|key|p12|pfx)$/.test(name)) return true;
-	const home = `${homedir()}/`;
-	return (
-		path.startsWith(home) &&
-		/^(\.ssh|\.aws|\.kube|\.config\/gh)(\/|$)|^(\.codex\/auth|\.pi\/agent\/(mcp-)?auth|\.claude\/\.credentials)\.json$/.test(
-			path.slice(home.length),
-		)
+	return /^(\.ssh|\.aws|\.kube|\.config\/gh)(\/|$)|^(\.codex\/auth|\.pi\/agent\/(mcp-)?auth|\.claude\/\.credentials)\.json$/.test(
+		inHome(path) ?? "",
 	);
 }
 
 export function isProtected(path: string): boolean {
-	return path.startsWith(`${homedir()}/.config/integrate/`) || /\/(\.git|[^/]+\.git)\/codex-review\//.test(path);
+	return (inHome(path) ?? "").startsWith(".config/integrate/") || /\/(\.git|[^/]+\.git)\/codex-review\//.test(path);
 }
 
 /** コマンドの語のうち、実在する秘密のファイルを指すもの */
