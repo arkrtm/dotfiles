@@ -81,4 +81,6 @@ dotf install --yes --locked
 # 5. 残りの手順（dotfiles.toml の [tasks]）
 dotf run bootstrap
 
+# integrate と codex-review が使う機能で確かめる。システムの git なので、ここでは入れない
+git patch-id --verbatim </dev/null >/dev/null 2>&1 || echo "warning: $(git --version) は古く、integrate で統合できない（2.39 以上にする。INSTALL.md）" >&2
 echo "done."

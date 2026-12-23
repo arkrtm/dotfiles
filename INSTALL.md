@@ -1,6 +1,6 @@
 # 新しい端末
 
-前提は `git` と `curl` だけ。Linux は `libatomic1` も要る（Node 26 以降。たいてい入っている。入れられなければ [config/mise/README.md](config/mise/README.md) の「Node」）。
+前提は `git`（2.39 以上。Ubuntu 22.04 は `sudo add-apt-repository ppa:git-core/ppa && sudo apt install git`）と `curl` だけ。Linux は `libatomic1` も要る（Node 26 以降。たいてい入っている。入れられなければ [config/mise/README.md](config/mise/README.md) の「Node」）。
 
 `install.sh` の後に、要るものだけ一度ずつ:
 
