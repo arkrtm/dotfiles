@@ -98,6 +98,8 @@ if ! inside; then
   else echo "herdr・tmux の外なので自動では続けない。人が /clear して、続きの指示を送る" >&2; fi
   exit 1
 fi
+# このコマンドの承認の確認で付いた waiting は、PostToolUse まで残る。承認されたから動いているので、裏の処理が読む前に戻す
+case "$pane" in %*) tmux set -p -t "$pane" @agent_pane working 2>/dev/null ;; esac
 # 切り替えを見る基準（印の行数）は、裏の処理を起こす前のこの時点で決める
 base="$(wc -l < "$STATE/handoff-$(key "$pane").cleared" 2>/dev/null || echo 0)"
 if command -v setsid >/dev/null 2>&1; then

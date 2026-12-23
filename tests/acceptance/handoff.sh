@@ -11,8 +11,8 @@ ok() { [ -n "${V:-}" ] && echo "ok   $1"; return 0; }
 ng() { echo "FAIL $1"; fail=1; }
 skip() { echo "省いた $1"; }
 command -v jq >/dev/null 2>&1 || { echo "FAIL jq が無い（mise で入る）"; exit 1; }
-# HOME を替えると mise の shim が設定を読めないので、替える前に本物の jq の場所を PATH の先頭に入れる
-PATH="$(dirname "$(mise which jq 2>/dev/null || command -v jq)"):$PATH"
+# HOME を替えると mise の shim が設定を読めないので、替える前に本物の場所を PATH の先頭に入れる
+for t in jq tmux; do p="$(mise which "$t" 2>/dev/null || command -v "$t")" && PATH="$(dirname "$p"):$PATH"; done
 unset TMUX TMUX_PANE HERDR_ENV HERDR_PANE_ID HERDR_TAB_ID HERDR_WORKSPACE_ID # herdr の中で走らせても本物の pane を指さない
 T=""
 # 後片づけ: 切り離した裏の処理（setsid。Ctrl-C やグループへの信号が届かない）とその子が後から $T に書き込まないように、止めて、
@@ -151,9 +151,9 @@ SH
   chmod +x "$T/bin/fake-agent"; export TMUX_TMPDIR="$T"
   tmux -f /dev/null new-session -d "$T/bin/fake-agent"
   p="$(tmux list-panes -F '#{pane_id}')"; sock="$(tmux display -p '#{socket_path}'),1,0"
-  tmux set -p @agent_pane working; d0="$(done_lines)"
+  tmux set -p @agent_pane waiting; d0="$(done_lines)"
   TMUX="$sock" TMUX_PANE="$p" handoff "tmux の続き" >/dev/null 2>&1; sleep 0.5
-  [ ! -s "$T/typed" ] && ok "tmux: ターンが終わるまで送らない" || ng "tmux: 作業中に送った: $(cat "$T/typed")"
+  [ ! -s "$T/typed" ] && ok "tmux: 承認の確認の後でも、ターンが終わるまで待つ" || ng "tmux: 作業中に送った: $(cat "$T/typed")"
   tmux set -p @agent_pane 'done'; settle "$d0"
   [ "$(sed -n 1p "$T/typed")" = /clear ] && sed -n 2p "$T/typed" | grep -q '^\[handoff .*tmux の続き' && ok "tmux: /clear と続きを送る" || ng "tmux: $(cat "$T/typed" 2>/dev/null) $(tail -n 2 "$XDG_STATE_HOME/handoff.log")"
   tmux kill-server
