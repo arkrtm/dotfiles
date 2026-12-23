@@ -41,16 +41,13 @@ herdr integration install pi   # herdr を使う端末だけ
 
 ```sh
 npm install -g --prefix ~/.local --ignore-scripts @getpaseo/cli@0.22.4
-paseo daemon start
-paseo daemon config set agents.providers "{\"pi\":{\"command\":[\"$HOME/.local/bin/pi-paseo\"]}}"   # 端末の pi も操作できるようにする（ほかの提供元の設定があれば一緒に書く: config get agents.providers）
-paseo daemon restart
 paseo daemon set-password      # QR コードが漏れても入れないようにする
 paseo daemon pair --relay      # 中継を有効にし、QR コードを出す。スマホのアプリで読む
 ```
 
 - スマホのアプリの Settings → Notifications → **Hide notification previews** を有効にする（通知は中継を通らず Expo・Apple・Google を通り、既定では内容の抜粋が見える）
-- 待ち受けは既定の `127.0.0.1` のままにする。サーバーの再起動の後は `paseo daemon start` を実行する
-- **端末で開いている pi をアプリでも操作する**: pi で `/paseo` を打つか、アプリの import で選ぶ。以後は同じ会話をどちらからでも続けられ、確認と質問は先に答えた方が使われる。端末を閉じればアプリだけで続き、同じ会話を端末で開き直せばまた両方になる（アプリで始めた会話も同じ）
+- 待ち受けは既定の `127.0.0.1` のままにする
+- **端末で開いている pi をアプリでも操作する**: pi で `/paseo` を打つ（Claude Code の `/remote-control` に当たる。daemon の起動と初回の設定も済ませる）。以後は同じ会話をどちらからでも続けられ、確認と質問は先に答えた方が使われる。端末を閉じればアプリだけで続き、同じ会話を端末で開き直せばまた両方になる（アプリで始めた会話も同じ）
 - 限界: 端末で先に答えた確認はアプリに残って見える（押しても何も起きない）。端末の pi につないでいる間は、Paseo が足すツールと、待っている発言の取り消しは使えない
 
 ## 限界

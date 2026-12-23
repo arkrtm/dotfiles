@@ -7,21 +7,23 @@
  *
  * - 話すのは pi の RPC のうち Paseo が使う分だけ。確認と質問は両方に出し、先に答えた方を使う
  * - Paseo が渡す拡張（発言の番号などを知らせる）は、画面に出ないよう、通知を Paseo だけに送る別の pi を渡して動かす
- * - /paseo: 今の会話をアプリに出す（アプリの import から選んでもよい）
+ * - /paseo: 今の会話をアプリに出す。daemon の起動と、pi-paseo を使う設定も済ませる
  * - ソケットは本人だけが開ける場所に置く。本人の権限で動くものは tmux でも pi に入力できるので、危険は増えない
  */
 import { randomUUID } from "node:crypto";
 import { chmodSync, mkdirSync, rmSync } from "node:fs";
 import { connect, createServer, type Server, type Socket } from "node:net";
+import { homedir } from "node:os";
 import { join } from "node:path";
-import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
 import { type ExtensionAPI, type ExtensionCommandContext, type ExtensionContext, getAgentDir } from "@earendil-works/pi-coding-agent";
 
 type Json = Record<string, any>;
 type Handler = (event: any, ctx: any) => unknown;
 interface Client {
-	send(o: Json): void;
+	send(o: Json): void; // すぐ送る（要求への返事）
+	event(o: Json): void; // Paseo が聞き始めてから、順に送る
+	open(): void;
 	on: Map<string, Handler[]>;
 	commands: Map<string, (args: string, ctx: any) => unknown>;
 	ctx(ctx: ExtensionContext): any;
@@ -35,7 +37,7 @@ export default function paseo(pi: ExtensionAPI) {
 	let ctx: ExtensionContext | undefined, server: Server | undefined, path = "";
 	let commandCtx: ExtensionCommandContext | undefined; // 巻き戻しは、コマンドに渡される ctx でしかできない
 	let compacting = false;
-	const cast = (o: Json) => { for (const c of clients) c.send(o); };
+	const cast = (o: Json) => { for (const c of clients) c.event(o); };
 
 	/** Paseo に聞く。答えが来るか、端末で答えて signal が止まるまで待つ */
 	const ask = (request: Json, signal: AbortSignal) => new Promise<Json | undefined>((done) => {
@@ -83,12 +85,12 @@ export default function paseo(pi: ExtensionAPI) {
 		asking.set(toolCallId, stop);
 		for (const [questionIndex, q] of questions.entries()) {
 			const lines = q.options.map((o, i) => `${i + 1}. ${o.label} — ${o.description}`), other = `${lines.length + 1}. Type something.`;
-			let r = await ask(q.multiSelect ? { method: "input", title: `${q.question}\n\n${lines.join("\n")}` } : { method: "select", title: q.question, options: [...lines, other] }, stop.signal);
+			let r = await ask(q.multiSelect ? { method: "input", title: `${q.question}（番号を , で区切る）\n\n${lines.join("\n")}` } : { method: "select", title: q.question, options: [...lines, other] }, stop.signal);
 			if (r?.value === other) r = await ask({ method: "input", title: q.question }, stop.signal);
 			if (!r) return void asking.delete(toolCallId); // 端末で答えた
 			const text = String(r.value ?? "").trim();
 			if (r.cancelled || !text) { pi.events.emit("rpiv:ask-user:answer", { toolCallId, cancel: true }); break; }
-			const picked = q.multiSelect && /^\d+(,\d+)*$/.test(text) ? text.split(",").map((n) => Number(n) - 1) : [lines.indexOf(text)];
+			const picked = q.multiSelect && /^\d+(\s*[,、]\s*\d+)*$/.test(text) ? text.split(/[,、]/).map((n) => Number(n) - 1) : [lines.indexOf(text)];
 			answers.push({ questionIndex, ...(picked.every((i) => i >= 0 && i < lines.length) ? { optionIndexes: picked } : { text }) });
 		}
 		asking.delete(toolCallId);
@@ -129,6 +131,10 @@ export default function paseo(pi: ExtensionAPI) {
 			case "prompt": {
 				const [, name, args] = /^\/(\S+)\s*([^]*)$/.exec(c.message) ?? [];
 				const own = name && client.commands.get(name);
+				if (own && !commandCtx) {
+					pi.sendUserMessage("/paseo ctx", { deliverAs: "followUp", expandPromptTemplates: true });
+					for (let i = 0; i < 40 && !commandCtx; i++) await new Promise((ok) => setTimeout(ok, 50));
+				}
 				if (own) { await own(args, client.ctx(commandCtx ?? now)); return { disposition: "handled" }; }
 				const command = name && pi.getCommands().some((x) => x.source === "extension" && x.name === name);
 				const disposition = command ? "handled" : now.isIdle() ? "started" : "queued";
@@ -171,18 +177,25 @@ export default function paseo(pi: ExtensionAPI) {
 			});
 			return;
 		}
+		let held: Json[] | undefined = []; // Paseo はつないだ直後の出来事を聞き逃すので、聞き始めるまでためる
 		const client: Client = {
 			send: (o) => void socket.write(`${JSON.stringify(o)}\n`),
+			event: (o) => void (held ? held.push(o) : client.send(o)),
+			open() {
+				const all = held ?? [];
+				held = undefined;
+				for (const o of all) if (!["confirm", "select", "input"].includes(o.method) || pending.has(o.id)) client.send(o);
+			},
 			on: new Map(),
 			commands: new Map(),
 			ctx: (now) => {
-				const ui = { ...now.ui, notify: (message: string, notifyType?: string) => client.send({ type: "extension_ui_request", id: randomUUID(), method: "notify", message, notifyType }) };
+				const ui = { ...now.ui, notify: (message: string, notifyType?: string) => client.event({ type: "extension_ui_request", id: randomUUID(), method: "notify", message, notifyType }) };
 				return new Proxy(now, { get: (t, k) => (k === "ui" ? ui : Reflect.get(t, k)) });
 			},
 		};
 		sockets.add(socket);
 		socket.on("error", () => {}).on("close", () => { clients.delete(client); sockets.delete(socket); });
-		createInterface({ input: socket }).on("line", async (line) => {
+		const receive = async (line: string) => {
 			let c: Json;
 			try { c = JSON.parse(line); } catch { return; }
 			if (c.type === "extension_ui_response") return pending.get(c.id)?.answer(c);
@@ -190,22 +203,28 @@ export default function paseo(pi: ExtensionAPI) {
 			if (!now) return;
 			try {
 				if (c.type === "attach") {
-					await load(client, c.extensions ?? []);
+					// 拡張が読めなくても、つなぐ。つながないと、Paseo が別の pi で同じ会話を始める
+					await load(client, c.extensions ?? []).catch((e) => now.ui.notify(`Paseo の拡張を読めない（アプリの巻き戻しなどが使えない）: ${e}`, "warning"));
 					client.send({ type: "attached" });
+					// 作業の途中なら、今の状態から伝える
+					if (!now.isIdle()) for (const type of ["agent_start", "turn_start"]) client.event({ type });
+					for (const e of running.values()) client.event(e);
+					for (const p of pending.values()) client.event(p.request);
 					clients.add(client);
-					// 作業の途中なら、今の状態を伝える。Paseo は最初の数個の要求の後に聞き始めるので、少し待つ
-					setTimeout(() => {
-						if (!clients.has(client)) return;
-						if (!now.isIdle()) for (const type of ["agent_start", "turn_start"]) client.send({ type });
-						for (const e of running.values()) client.send(e);
-						for (const p of pending.values()) client.send(p.request);
-					}, 1500);
-					return;
+					return void setTimeout(() => held && client.open(), 1500);
 				}
+				if (held && !/^[gs]et_/.test(c.type)) client.open();
 				client.send({ type: "response", id: c.id, command: c.type, success: true, data: await run(client, now, c) });
 			} catch (e) {
 				client.send({ type: "response", id: c.id, command: c.type, success: false, error: e instanceof Error ? e.message : String(e) });
 			}
+		};
+		// node:readline は U+2028 でも行を分け、それを含む発言を壊すので使わない
+		let rest = "";
+		socket.setEncoding("utf8").on("data", (d) => {
+			const all = (rest + d).split("\n");
+			rest = all.pop() ?? "";
+			for (const line of all) void receive(line);
 		});
 	}
 
@@ -235,10 +254,14 @@ export default function paseo(pi: ExtensionAPI) {
 		server = createServer(accept).on("error", (e) => now.ui.notify(`Paseo から操作できない: ${e.message}`, "warning")).listen(path);
 		server.unref();
 	});
-	pi.on("session_shutdown", () => {
+	pi.on("session_shutdown", async (_event, now) => {
+		ctx = commandCtx = undefined; // ここから届いた発言は受け取らない（pi-paseo が、次につなぐ pi へ送り直す）
+		// 終わりかけに始まった作業を止め、会話に書き終えてから切る。先に切ると、次の pi と同時に書いてしまう
+		if (clients.size && !now.isIdle()) now.abort();
+		for (let i = 0; i < 60 && clients.size && !now.isIdle(); i++) await new Promise((ok) => setTimeout(ok, 50));
 		server?.close(); // ソケットのファイルも消える
 		for (const s of sockets) s.destroy();
-		server = ctx = commandCtx = undefined;
+		server = undefined;
 	});
 
 	// Paseo の拡張 → イベントの順に送る（本物の RPC と同じ）
@@ -262,13 +285,31 @@ export default function paseo(pi: ExtensionAPI) {
 
 	pi.registerCommand("paseo", {
 		description: "この会話を Paseo のアプリに出し、スマホからも続けられるようにする",
-		handler: async (_args, now) => {
+		handler: async (args, now) => {
 			commandCtx = now;
+			if (args === "ctx") return; // Paseo の巻き戻しに使う ctx を得るため、この拡張が自分で呼ぶ
 			const file = now.sessionManager.getSessionFile();
 			if (!server || !file) return now.ui.notify("この会話は Paseo に出せない（保存しないセッションか、別の pi が開いている）", "warning");
-			const r = await pi.exec("paseo", ["import", "--provider", "pi", "--cwd", now.cwd, file], { timeout: 60_000 }).catch((e) => ({ code: 1, stdout: "", stderr: String(e) }));
-			if (r.code === 0 || /already imported/.test(r.stderr)) now.ui.notify("Paseo のアプリに出した。どちらからでも続けられる", "info");
-			else now.ui.notify(`Paseo に出せない（1 度もやり取りしていない会話は出せない）: ${(r.stderr || r.stdout).trim() || "paseo が無い"}`, "warning");
+			const run = async (...a: string[]) => {
+				const r = await pi.exec("paseo", a, { timeout: 60_000 }).catch((e) => ({ code: 1, stdout: "", stderr: String(e) }));
+				if (r.code !== 0) throw new Error((r.stderr || r.stdout).trim() || "paseo が無い（入れ方は config/pi/README.md）");
+				return r.stdout;
+			};
+			const config = async (key: string) => JSON.parse(await run("daemon", "config", "get", key)).value;
+			try {
+				await run("daemon", "start"); // 動いていれば何もしない
+				const providers = (await config("agents.providers")) ?? {};
+				if (!providers.pi?.command) { // Paseo が pi の代わりに、端末の pi につなぐ pi-paseo を起動するようにする
+					const command = [join(homedir(), ".local/bin/pi-paseo")];
+					await run("daemon", "config", "set", "agents.providers", JSON.stringify({ ...providers, pi: { ...providers.pi, command } }));
+					await run("reload");
+				}
+				await run("import", "--provider", "pi", "--cwd", now.cwd, file).catch((e) => { if (!/already imported/.test(e.message)) throw e; });
+				const first = (await config("daemon.relay.enabled")) ? "" : "。スマホをまだ登録していなければ、別の端末で paseo daemon pair --relay を実行する";
+				now.ui.notify(`Paseo のアプリに出した。どちらからでも続けられる${first}`, "info");
+			} catch (e) {
+				now.ui.notify(`Paseo に出せない（1 度もやり取りしていない会話は出せない）: ${e instanceof Error ? e.message : e}`, "warning");
+			}
 		},
 	});
 }

@@ -7,17 +7,18 @@ const { spawn } = require("node:child_process");
 const { closeSync, existsSync, openSync, readSync } = require("node:fs");
 const { connect } = require("node:net");
 const { join } = require("node:path");
-const { createInterface } = require("node:readline");
 
 let args = process.argv.slice(2);
 const values = (name) => args.flatMap((a, i) => (a === name && args[i + 1] ? [args[i + 1]] : []));
-if (values("--mode")[0] !== "rpc" || args.includes("--no-session")) process.execve("/usr/bin/env", ["env", "pi", ...args], process.env);
+const plain = values("--mode")[0] !== "rpc" || args.includes("--no-session"); // 会話を持たない起動は、そのまま pi に渡す
 
 const extensions = values("--extension"), live = join(process.env.PI_CODING_AGENT_DIR || join(process.env.HOME, ".pi/agent"), "live");
 let id = values("--session")[0] && sessionId(values("--session")[0]);
 let send; // つなぎ先に 1 行送る。無ければ undefined
 let child, socket, busy = false;
 const waiting = []; // つなぎ先が決まるまでの行
+const asked = new Map(), tools = new Map(); // 返事を待っている要求と、実行中のツール
+let working = false;
 
 function sessionId(file) {
 	try {
@@ -27,55 +28,110 @@ function sessionId(file) {
 	} catch {}
 }
 
+/** 1 行ずつ渡す。node:readline は U+2028 でも行を分け、それを含む発言を壊すので使わない */
+function lines(stream, f) {
+	let rest = "";
+	stream.setEncoding("utf8").on("data", (d) => {
+		const all = (rest + d).split("\n");
+		rest = all.pop();
+		for (const l of all) f(l);
+	});
+}
+const parse = (l) => { try { return JSON.parse(l) ?? {}; } catch { return {}; } };
+const out = (o) => process.stdout.write(`${JSON.stringify(o)}\n`);
+const refuse = (o, error) => out({ id: o.id, type: "response", command: o.type, success: false, error });
+
+function deliver(line) {
+	const o = parse(line);
+	if (o.id !== undefined) asked.set(o.id, o);
+	send(line);
+}
+function relay(line) {
+	const o = parse(line);
+	if (o.type === "response") asked.delete(o.id);
+	if (o.type === "agent_start") working = true;
+	if (o.type === "agent_settled") working = false;
+	if (o.type === "tool_execution_start") tools.set(o.toolCallId, o);
+	if (o.type === "tool_execution_end") tools.delete(o.toolCallId);
+	process.stdout.write(`${line}\n`);
+	return o;
+}
+/** つなぎ先が終わった。Paseo が返事や作業の終わりを待ち続けないように、代わりに知らせる */
+function gone() {
+	child = socket = send = undefined;
+	for (const o of asked.values()) {
+		// 受け取った pi はすぐ返事をするので、返事の無い発言は届いていない。次につなぐ pi へ送り直す
+		if (/^(prompt$|[gs]et_)/.test(o.type)) waiting.push(JSON.stringify(o));
+		else if (o.type !== "extension_ui_response") refuse(o, "つないでいた pi が終わった");
+	}
+	for (const { toolCallId, toolName } of tools.values()) out({ type: "tool_execution_end", toolCallId, toolName, isError: true, result: { content: [{ type: "text", text: "端末の pi が閉じられ、途中で止まった" }] } });
+	if (working) for (const o of [{ type: "agent_end", messages: [], willRetry: false }, { type: "agent_settled" }]) out(o);
+	asked.clear(); tools.clear(); working = false;
+	if (waiting.length) link(true);
+}
+/** 起動し直すときは、同じ会話を、そのとき会話に残っているモデルで続ける */
+const resume = (file) => { args = args.filter((a, i) => !["--session", "--model", "--thinking"].some((n) => a === n || args[i - 1] === n)).concat("--session", file); };
+
+/** true: つながった、false: 端末で開いていない、undefined: 開いているのに答えない（Ctrl-Z で止めてあるなど） */
 const attach = () => new Promise((done) => {
 	const path = id && join(live, `${id.slice(-12)}.sock`);
 	if (!path || !existsSync(path)) return done(false);
 	const s = connect(path, () => s.write(`${JSON.stringify({ type: "attach", extensions })}\n`));
-	s.on("error", () => {}).on("close", () => { if (socket === s) socket = send = undefined; done(false); });
-	createInterface({ input: s }).on("line", (line) => {
-		if (socket === s) return void process.stdout.write(`${line}\n`);
-		socket = s; // 最初の行は {"type":"attached"}
+	const timer = setTimeout(() => { done(undefined); s.destroy(); }, 10_000);
+	s.on("error", () => {}).on("close", () => { clearTimeout(timer); if (socket === s) gone(); done(false); });
+	lines(s, (line) => {
+		if (socket === s) return void relay(line);
+		if (parse(line).type !== "attached") return;
+		clearTimeout(timer);
+		socket = s;
 		send = (l) => s.write(`${l}\n`);
+		if (values("--session")[0]) resume(values("--session")[0]);
 		done(true);
 	});
 });
 
 function start() {
-	const p = (child = spawn("pi", args, { stdio: ["pipe", "pipe", "inherit"] }));
-	send = (l) => p.stdin.write(`${l}\n`);
-	p.stdin.on("error", () => {});
+	const p = (child = spawn("pi", args, { stdio: plain ? "inherit" : ["pipe", "pipe", "inherit"] }));
 	p.on("error", (e) => { console.error(e.message); process.exit(127); });
 	p.on("close", (code, signal) => {
-		if (code !== 0) process.exit(signal ? 1 : code); // 落ちたことは Paseo に伝える
-		child = send = undefined; // 端末の pi に譲った
+		if (plain || code !== 0) process.exit(signal ? 1 : code); // 落ちたことは Paseo に伝える
+		gone(); // 端末の pi に譲った
 	});
-	createInterface({ input: p.stdout }).on("line", (line) => {
-		process.stdout.write(`${line}\n`);
-		if (!line.includes('"command":"get_state"')) return;
-		const { sessionId, sessionFile } = JSON.parse(line).data ?? {};
-		if (!sessionFile) return;
-		id = sessionId;
-		// 起動し直すときは、同じ会話を、そのとき会話に残っているモデルで続ける
-		args = args.filter((a, i) => !["--session", "--model", "--thinking"].some((n) => a === n || args[i - 1] === n)).concat("--session", sessionFile);
+	if (plain) return;
+	send = (l) => p.stdin.write(`${l}\n`);
+	p.stdin.on("error", () => {});
+	lines(p.stdout, (line) => {
+		const o = relay(line);
+		if (o.command !== "get_state" || !o.data?.sessionFile) return;
+		id = o.data.sessionId;
+		resume(o.data.sessionFile);
 	});
 }
 
 async function link(orStart) {
 	if (send || busy) return;
 	busy = true;
-	if (!(await attach()) && orStart) start();
+	const found = await attach();
+	if (found === false && orStart) start();
 	busy = false;
-	if (send) for (const l of waiting.splice(0)) send(l);
+	if (send) for (const l of waiting.splice(0)) deliver(l);
+	else if (found === undefined) for (const l of waiting.splice(0)) refuse(parse(l), "この会話を開いている端末の pi が答えない（Ctrl-Z で止めていないか）");
 	else if (waiting.length) link(true);
 }
 
 const stop = () => { socket?.destroy(); child?.kill(); process.exit(0); };
-createInterface({ input: process.stdin }).on("line", (l) => {
-	if (send) return void send(l);
-	waiting.push(l);
+if (plain) {
+	start();
+	for (const s of ["SIGTERM", "SIGINT", "SIGHUP"]) process.on(s, () => child.kill(s));
+} else {
+	lines(process.stdin, (l) => {
+		if (send) return void deliver(l);
+		waiting.push(l);
+		link(true);
+	});
+	process.stdin.on("close", stop);
+	for (const s of ["SIGTERM", "SIGINT", "SIGHUP"]) process.on(s, stop);
+	process.stdout.on("error", stop);
 	link(true);
-}).on("close", stop);
-for (const s of ["SIGTERM", "SIGINT", "SIGHUP"]) process.on(s, stop);
-process.stdout.on("error", stop);
-link(true);
-setInterval(link, 1000, false);
+	setInterval(link, 1000, false);
+}

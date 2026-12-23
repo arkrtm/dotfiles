@@ -3,7 +3,6 @@
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { createInterface } from "node:readline";
 
 const cwd = process.argv[2], agent = `${process.env.HOME}/.pi/agent`;
 let fail = 0;
@@ -47,11 +46,13 @@ async function until(cond) {
 	}
 	return false;
 }
+// node:readline は U+2028 でも行を分けるので使わない
+const lines = (stream, f) => { let rest = ""; stream.setEncoding("utf8").on("data", (d) => { const all = (rest + d).split("\n"); rest = all.pop(); all.forEach(f); }); };
 async function session(model, run, args = []) {
 	requests.length = judged.length = 0;
 	const p = spawn("pi", ["--mode", "rpc", "--offline", "--no-mcp", "--model", model, ...args], { cwd, stdio: ["pipe", "pipe", "inherit"] });
 	const events = [];
-	createInterface({ input: p.stdout }).on("line", (l) => events.push(JSON.parse(l)));
+	lines(p.stdout, (l) => events.push(JSON.parse(l)));
 	const send = (o) => p.stdin.write(`${JSON.stringify(o)}\n`);
 	const settled = (n = 1) => until(() => events.filter((e) => e.type === "agent_settled").length >= n);
 	try { await run({ send, settled, events }); } finally { p.kill(); await new Promise((ok) => (p.exitCode !== null || p.signalCode !== null ? ok() : p.on("exit", ok))); }
@@ -149,7 +150,7 @@ if (spawnSync("tmux", ["-V"]).status === 0) {
 	const type = async (t) => { tmux("send-keys", "-t", "pc", "-l", t); await sleep(300); tmux("send-keys", "-t", "pc", "Enter"); };
 	const id = "00000000-0000-7000-8000-0123456789ab", live = `${agent}/live/0123456789ab.sock`;
 	const open = async () => { tmux("new-session", "-d", "-s", "pc", "-x", "150", "-y", "50", "-c", cwd, `pi --offline --no-mcp --model openai/mock --session-id ${id} -e ${asker}`); return until(() => existsSync(live) && screen()?.includes("mock")); };
-	writeFileSync(mark, 'export default (pi) => { pi.on("message_end", (e, ctx) => ctx.ui.notify("MARK " + e.message.role)); pi.registerCommand("own", { handler: (a, ctx) => ctx.ui.notify("OWN " + a) }); };\n');
+	writeFileSync(mark, 'export default (pi) => { pi.on("message_end", (e, ctx) => ctx.ui.notify("MARK " + e.message.role)); pi.registerCommand("own", { handler: (a, ctx) => ctx.ui.notify("OWN " + a + typeof ctx.navigateTree) }); };\n');
 	writeFileSync(asker, 'export default (pi) => pi.registerCommand("ask", { handler: async (_a, ctx) => ctx.ui.notify("答え=" + (await ctx.ui.confirm("よいか", "本文"))) });\n');
 	reply = (t) => ({ text: `返事${JSON.parse(t).filter((m) => m.role === "user").length}` });
 	chk("paseo: 端末の pi が待ち受ける", await open(), screen());
@@ -157,36 +158,50 @@ if (spawnSync("tmux", ["-V"]).status === 0) {
 	const file = readdirSync(`${agent}/sessions`, { recursive: true }).map((f) => `${agent}/sessions/${f}`).find((f) => f.includes(id));
 	const p = spawn("pi-paseo", ["--mode", "rpc", "--offline", "--no-mcp", "--session", file, "--extension", mark], { cwd, stdio: ["pipe", "pipe", "inherit"] });
 	const events = [], send = (o) => p.stdin.write(`${JSON.stringify(o)}\n`), all = () => JSON.stringify(events);
-	createInterface({ input: p.stdout }).on("line", (l) => events.push(JSON.parse(l)));
+	lines(p.stdout, (l) => events.push(JSON.parse(l)));
 	const settled = (n) => until(() => events.filter((e) => e.type === "agent_settled").length >= n);
 	const asked = (n) => until(() => events.filter((e) => e.method === "confirm").length >= n);
 	send({ id: "s", type: "get_state" }); await until(() => events.some((e) => e.id === "s"));
 	const child = () => spawnSync("pgrep", ["-P", String(p.pid)], { encoding: "utf8" }).stdout.trim();
 	chk("paseo: 新しい pi を起動せずにつながる", child() === "" && events.find((e) => e.id === "s")?.data.sessionId === id, all());
-	send({ type: "prompt", message: "アプリから二言目" }); await settled(1);
-	chk("paseo: アプリからの発言が端末にも出る", screen().includes("アプリから二言目") && screen().includes("返事2"), screen());
+	send({ type: "prompt", message: "アプリから\u2028二言目" }); await settled(1);
+	chk("paseo: 特殊な改行（U+2028）があっても壊れない", requests.at(-1).includes("アプリから\u2028二言目") && all().includes("アプリから\u2028二言目"), requests.at(-1).slice(-300));
+	chk("paseo: アプリからの発言が端末にも出る", screen().includes("二言目") && screen().includes("返事2"), screen());
 	await type("端末から三言目"); await settled(2);
 	chk("paseo: 端末からの発言がアプリにも届く", all().includes("端末から三言目") && all().includes("返事3"), all().slice(-1500));
-	send({ type: "prompt", message: "/own x" }); await until(() => all().includes("OWN x"));
-	chk("paseo: Paseo の拡張の通知は、Paseo だけに届く", all().includes("MARK user") && all().includes("OWN x") && !/MARK|OWN/.test(screen()), screen());
+	send({ type: "prompt", message: "/own x" }); await until(() => all().includes("OWN xfunction"));
+	chk("paseo: Paseo の拡張の通知は、Paseo だけに届く", all().includes("MARK user") && all().includes("OWN xfunction") && !/MARK|OWN/.test(screen()), screen());
 	await type("/ask"); await asked(1);
 	send({ type: "extension_ui_response", id: events.find((e) => e.method === "confirm")?.id, confirmed: true });
 	chk("paseo: 確認にアプリで答えると、端末の確認も閉じる", await until(() => screen().includes("答え=true")) && !screen().includes("本文"), screen());
 	await type("/ask"); await asked(2); tmux("send-keys", "-t", "pc", "Escape");
 	chk("paseo: 確認に端末で答えてもよい", await until(() => screen().includes("答え=false")), screen());
-	tmux("kill-session", "-t", "pc"); await until(() => !existsSync(live));
-	send({ type: "prompt", message: "閉じた後の四言目" }); await settled(3);
+	tmux("kill-session", "-t", "pc"); for (let i = 0; i < 20000 && existsSync(live); i++) await sleep(1);
+	send({ id: "4", type: "prompt", message: "閉じた後の四言目" }); await settled(3);
 	chk("paseo: 端末を閉じた後は、普通の pi で続ける", all().includes("返事4"), all().slice(-1500));
 	const was = child();
 	await open(); await until(() => !child()); await sleep(1500);
 	chk("paseo: 端末で開き直すと譲る", was !== "" && child() === "" && !screen().includes("別の pi が開いている"), screen());
-	send({ type: "prompt", message: "また五言目" }); await settled(4);
+	send({ id: "5", type: "prompt", message: "また五言目" }); await settled(4);
 	chk("paseo: 開き直した端末にもつながる", screen().includes("返事5"), screen());
 	const parents = readFileSync(file, "utf8").trim().split("\n").map((l) => JSON.parse(l)).filter((e) => e.type === "message").map((e) => e.parentId);
 	chk("paseo: 会話は 1 本のまま", parents.length >= 10 && new Set(parents).size === parents.length, String(parents));
 	p.stdin.end(); await until(() => p.exitCode !== null);
 	chk("paseo: アプリが離れても、端末の pi は動き続ける", tmux("list-sessions")?.includes("pc"), "");
-	tmux("kill-server");
+	tmux("kill-session", "-t", "pc"); await until(() => !existsSync(live));
+
+	// 作業の途中で端末を閉じたら、アプリにも終わりを伝える
+	await open();
+	const q = spawn("pi-paseo", ["--mode", "rpc", "--offline", "--no-mcp", "--session", file], { cwd, stdio: ["pipe", "pipe", "inherit"] }), seen = [];
+	lines(q.stdout, (l) => seen.push(JSON.parse(l)));
+	reply = (t) => (JSON.parse(t).at(-1).role === "tool" ? { text: "おわり" } : { tools: [["bash", { command: "sleep 30" }]] });
+	q.stdin.write('{"id":"w","type":"prompt","message":"長い作業"}\n'); await until(() => seen.some((e) => e.type === "tool_execution_start"));
+	q.stdin.write('{"id":"a","type":"compact"}\n'); await sleep(300);
+	tmux("kill-session", "-t", "pc");
+	const done = await until(() => seen.some((e) => e.type === "agent_settled")), ends = seen.filter((e) => e.type === "tool_execution_end");
+	chk("paseo: 作業中に端末を閉じると、アプリの作業も終わる", done && ends.length === 1 && ends[0].isError && seen.some((e) => e.id === "a"), JSON.stringify(seen).slice(-1500));
+	chk("paseo: 始まりと終わりは 1 回ずつ伝わる", ["agent_start", "agent_settled"].every((t) => seen.filter((e) => e.type === t).length === 1), JSON.stringify(seen.map((e) => e.type)));
+	q.kill(); tmux("kill-server");
 } else console.log("省いた paseo の検査（tmux が無い）");
 
 if (process.env.PACKAGES) {
