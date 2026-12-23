@@ -13,6 +13,9 @@
 | サブエージェント | `pi-subagents` と `agents/` の 4 つの役 |
 | web の検索と取得 | `pi-web-access`。検索は OpenAI だけ、取得はこの端末から直接（`web-search.json`） |
 | 質問・TODO | `ask_user_question`（スマホでも選べる）・`todo`（`/todos`） |
+| 変更を読んで直させる | `/diff`（`Alt+S`。`pi-slopchop`）: 差分の行に `f` で「直す」、`d` で「説明して」を付け、`s` で入力欄に入れる。送る前に直せる |
+| 見た目 | `themes/onedark.json`（端末・Neovim と同じ配色）と `footer.ts`（モデル・ブランチ・未コミットの行数・文脈・ChatGPT の 5 時間と週の枠） |
+| 完了と入力待ちの通知 | `status.ts`（tmux のウィンドウ名と、デスクトップ通知） |
 | 脇道の質問 | `/btw 質問`（会話に残さない） |
 | Python | `python.ts`: 変数の残る Python と、`.py` を直した直後の `ruff` |
 | スマホからの操作 | `paseo.ts`: 端末で開いている pi を Paseo のアプリからも操作する（下） |
@@ -22,6 +25,15 @@
 - auto mode に止められた操作を通すには、普通の発言で「〜してよい」と伝える（質問の選択肢への答えは許可に数えない）。判定なしで通すコマンドと、必ず聞くコマンドは `automode.json`
 - GPT は入力が 272k トークンを超えると単価が上がるので、窓が 500k のモデルは 240k で要約する（`settings.json` の `compaction`）
 - 検索の package には中国の提供元も入っている。`allowedProviders` を広げない
+
+## 入れなかったもの
+
+| package | 理由 |
+| -- | -- |
+| `pi-rewind`（巻き戻し） | 起動のたびに、同じリポジトリのほかのセッションの巻き戻し地点を消す。並行して使えない |
+| `pi-powerline-footer`・`pi-zentui` など | 1〜4 万行。欲しい 2 行は `footer.ts` で足りる |
+| `pi-lens`・`pi-lsp`（LSP の診断） | プロジェクトの lint・型検査とテストで足りる。Python は `python.ts` が `ruff` にかける |
+| `pi-background-tasks` | 7 万行。長く動かすものは tmux か herdr の別の pane で動かす |
 
 ## 新しい端末
 

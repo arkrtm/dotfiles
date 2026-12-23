@@ -155,6 +155,7 @@ if (spawnSync("tmux", ["-V"]).status === 0) {
 	reply = (t) => ({ text: `返事${JSON.parse(t).filter((m) => m.role === "user").length}` });
 	chk("paseo: 端末の pi が待ち受ける", await open(), screen());
 	await type("端末から一言目"); await until(() => screen().includes("返事1"));
+	chk("footer: モデル・ブランチ・文脈を出し、配色を読める", await until(() => /mock .*\ue0a0 \S+/.test(screen()) && /\uf1c0 .*%.*k\/\d+k/.test(screen())) && !/theme.*(invalid|not found|missing)/i.test(screen()), screen());
 	const file = readdirSync(`${agent}/sessions`, { recursive: true }).map((f) => `${agent}/sessions/${f}`).find((f) => f.includes(id));
 	const p = spawn("pi-paseo", ["--mode", "rpc", "--offline", "--no-mcp", "--session", file, "--extension", mark], { cwd, stdio: ["pipe", "pipe", "inherit"] });
 	const events = [], send = (o) => p.stdin.write(`${JSON.stringify(o)}\n`), all = () => JSON.stringify(events);

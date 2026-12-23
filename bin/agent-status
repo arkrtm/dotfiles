@@ -1,6 +1,6 @@
 #!/bin/sh
 # Claude Code の hooks から呼ばれ、tmux のウィンドウ一覧にエージェントの状態を表示する
-#   usage: agent-status <working|waiting|done|idle>
+#   usage: agent-status <working|waiting|done|idle> [通知に出す名前]
 # ペインごとの状態を @agent_pane に持ち、ウィンドウ単位で集約して @agent に入れる
 # （優先度: waiting > working > done）。waiting / done になった時はデスクトップ通知も送る。
 
@@ -38,6 +38,6 @@ if [ "$state" != "$prev" ]; then
   esac
   where=$(tmux display -p -t "$pane" '#{host_short} #{session_name}:#{window_index} #{window_name}')
   tty=$(tmux display -p -t "$pane" '#{pane_tty}')
-  printf '\033Ptmux;\033\033]777;notify;Claude Code: %s;%s\a\033\\' "$msg" "$where" >"$tty" 2>/dev/null
+  printf '\033Ptmux;\033\033]777;notify;%s: %s;%s\a\033\\' "${2:-Claude Code}" "$msg" "$where" >"$tty" 2>/dev/null
 fi
 exit 0

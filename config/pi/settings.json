@@ -8,6 +8,7 @@
     "openai-codex/gpt-6.1-terra",
     "openai-codex/gpt-6-luna"
   ],
+  "theme": "onedark",
   "quietStartup": "header",
   "enableAnalytics": false,
   "compaction": {
@@ -26,6 +27,7 @@
     "npm:@juicesharp/rpiv-ask-user-question@2.16.0",
     "npm:@juicesharp/rpiv-todo@2.16.0",
     "npm:pi-context-view@0.10.0",
-    "npm:pi-btw@0.11.1"
+    "npm:pi-btw@0.11.1",
+    "npm:pi-slopchop@0.10.2"
   ]
 }
