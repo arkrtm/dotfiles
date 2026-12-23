@@ -11,7 +11,7 @@
  * - ソケットは本人だけが開ける場所に置く。本人の権限で動くものは tmux でも pi に入力できるので、危険は増えない
  */
 import { randomUUID } from "node:crypto";
-import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { connect, createServer, type Server, type Socket } from "node:net";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -299,7 +299,9 @@ export default function paseo(pi: ExtensionAPI) {
 			try {
 				await run("daemon", "start"); // 動いていれば何もしない
 				// paseo daemon config は API キーを [redacted] と伏せて返す。それを書き戻すとキーが消えるので、ファイルを直接読み書きする
-				const saved = join(process.env.PASEO_HOME || join(homedir(), ".paseo"), "config.json"), config = JSON.parse(readFileSync(saved, "utf8"));
+				const home = (process.env.PASEO_HOME?.trim() || "~/.paseo").replace(/^~(?=\/|$)/, homedir());
+				const saved = realpathSync(join(home, "config.json")); // リンクなら実体の方を書き換える
+				const config = JSON.parse(readFileSync(saved, "utf8"));
 				config.agents ??= {};
 				const providers = (config.agents.providers ??= {});
 				if (!providers.pi?.command) { // Paseo が pi の代わりに、端末の pi につなぐ pi-paseo を起動するようにする
