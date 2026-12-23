@@ -1,7 +1,7 @@
 #!/bin/sh
 # 静的な検査（ネットワーク無し・数秒。道具が無くて省いた節は 省いた … を出す）: #!/bin/sh のファイルの構文（dash があれば dash）、#!/usr/bin/env bash のファイルの構文、zsh・bash の起動ファイルの構文、shellcheck の警告、
 # tmux.conf の読み込み、ssh/config の構文、SKILL.md の frontmatter、settings.json（JSON として読める、hooks の event 名が既知、
-# hooks が呼ぶ ~/.local/bin/<名前> が install.sh の LINKS にある）、mise の config.toml が読める、受け入れ検査が使う jq が mise にある、herdr の config.toml にエラーが無い、一時ファイルを作る検査の trap の形、追跡するファイルに Linear の issue 番号が無い
+# hooks が呼ぶ ~/.local/bin/<名前> が dotfiles.toml にある）、mise の config.toml が読める、受け入れ検査が使う jq が mise にある、herdr の config.toml にエラーが無い、一時ファイルを作る検査の trap の形、追跡するファイルに Linear の issue 番号が無い
 #   sh tests/static.sh
 set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -92,7 +92,7 @@ for f in "$ROOT"/config/agents/skills/*/SKILL.md; do
   else ng "skill の frontmatter（---、name: $n、description）: $f"; fi
 done
 
-# ---- settings.json: JSON として読める、hooks の event 名が既知、hooks が呼ぶ ~/.local/bin/<名前> が LINKS にある
+# ---- settings.json: JSON として読める、hooks の event 名が既知、hooks が呼ぶ ~/.local/bin/<名前> が dotfiles.toml にある
 S="$ROOT/config/claude/settings.json"
 command -v jq >/dev/null 2>&1 || { echo "FAIL jq が無い（mise で入る）"; exit 1; }
 jq -e . "$S" >/dev/null 2>&1 && ok "settings.json は JSON として読める" || ng "settings.json が JSON として読めない"
@@ -104,7 +104,7 @@ for e in $(jq -r '.hooks | keys[]' "$S" 2>/dev/null); do
 done
 [ "$bad" = 0 ] && ok "settings.json の hooks の event 名はすべて既知"
 for b in $(jq -r '.hooks[][].hooks[].command' "$S" 2>/dev/null | grep -o '\.local/bin/[A-Za-z0-9_-]\{1,\}' | sed 's|\.local/bin/||' | sort -u); do
-  grep -q "^bin/$b  *\.local/bin/$b\$" "$ROOT/install.sh" && ok "hooks が呼ぶ $b は install.sh の LINKS にある" || ng "hooks が呼ぶ ~/.local/bin/$b が install.sh の LINKS に無い"
+  sh "$ROOT/tests/links.sh" | grep -qx "bin/$b \.local/bin/$b" && ok "hooks が呼ぶ $b は dotfiles.toml にある" || ng "hooks が呼ぶ ~/.local/bin/$b が dotfiles.toml に無い"
 done
 
 # ---- mise: config.toml が読める。受け入れ検査が使う jq を mise が入れる（Ubuntu / WSL には既定で無い）

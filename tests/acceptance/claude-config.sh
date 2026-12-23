@@ -72,22 +72,22 @@ check "SessionStart（startup・resume・clear・compact・fork）に claude-env
 check "SessionStart（clear）に agent-pane cleanup" [ "$(jq -r '.hooks.SessionStart[] | select(.matcher == "clear") | .hooks[].command' "$S")" = '$HOME/.local/bin/agent-pane cleanup' ]
 check "SessionEnd に agent-pane cleanup" sh -c "printf '%s\n' \"\$1\" | grep -qx '\$HOME/.local/bin/agent-pane cleanup'" _ "$(hk SessionEnd)"
 
-# ---- skill は issue・wrap-up・handoff。install.sh の LINKS（tests/install.sh と同じ読み方）にある。グローバルの gitignore も
+# ---- skill は issue・wrap-up・handoff。dotfiles.tomlにある。グローバルの gitignore も
 check "config/agents/skills は handoff・issue・wrap-up だけ" [ "$(ls "$ROOT/config/agents/skills" | tr '\n' ' ')" = "handoff issue wrap-up " ]
-links="$(sed -n '/^LINKS="/,/^"/p' "$ROOT/install.sh" | grep -vE '^(LINKS="|")$')"
-check "install.sh の LINKS 表を読めた" [ -n "$links" ]
+links="$(sh "$ROOT/tests/links.sh")"
+check "dotfiles.tomlを読めた" [ -n "$links" ]
 for s in issue wrap-up; do
   for d in .claude/skills .agents/skills; do
-    check "install.sh の LINKS 表に skill の $s（$d）がある" sh -c "printf '%s\n' \"\$1\" | grep -q '^config/agents/skills/$s  *$d/$s\$'" _ "$links"
+    check "dotfiles.tomlに skill の $s（$d）がある" sh -c "printf '%s\n' \"\$1\" | grep -q '^config/agents/skills/$s  *$d/$s\$'" _ "$links"
   done
 done
 # handoff は Claude Code の skill（herdr と Claude Code の clear に依る）なので ~/.claude/skills だけ
-check "install.sh の LINKS 表に skill の handoff（.claude/skills）があり、.agents/skills には無い" \
+check "dotfiles.tomlに skill の handoff（.claude/skills）があり、.agents/skills には無い" \
   sh -c "printf '%s\n' \"\$1\" | grep -q '^config/agents/skills/handoff  *.claude/skills/handoff\$' && ! printf '%s\n' \"\$1\" | grep -qF ' .agents/skills/handoff'" _ "$links"
 for d in .claude/CLAUDE.md .codex/AGENTS.md .pi/agent/AGENTS.md; do
-  check "install.sh の LINKS 表にグローバル指示（$d）がある" sh -c "printf '%s\n' \"\$1\" | grep -q '^config/agents/AGENTS.md  *$d\$'" _ "$links"
+  check "dotfiles.tomlにグローバル指示（$d）がある" sh -c "printf '%s\n' \"\$1\" | grep -q '^config/agents/AGENTS.md  *$d\$'" _ "$links"
 done
-check "install.sh の LINKS 表にグローバルの gitignore（config/git/ignore）がある" sh -c "printf '%s\n' \"\$1\" | grep -q '^config/git/ignore  *\.config/git/ignore\$'" _ "$links"
+check "dotfiles.tomlにグローバルの gitignore（config/git/ignore）がある" sh -c "printf '%s\n' \"\$1\" | grep -q '^config/git/ignore  *\.config/git/ignore\$'" _ "$links"
 check "config/git/ignore は .superpowers/ を除外する" grep -qx '\.superpowers/' "$ROOT/config/git/ignore"
 
 # ---- Windows には pi を置かない: windows/ に pi 向けの記述が無い

@@ -32,7 +32,7 @@ lazygit = "latest"
 lazydocker = "latest"
 
 # エディタ・ファイラー
-neovim = "latest"
+"aqua:neovim/neovim" = "latest" # backend を書くのは、登録の既定（vfox）が lock があっても GitHub の API を呼び、制限で落ちるため
 tree-sitter = "latest" # nvim-treesitter のパーサービルド用
 
 # ---- 以下はテーブル形式（この後ろに通常の key = value を書くとテーブルに入るので注意）----

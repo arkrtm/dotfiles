@@ -39,6 +39,7 @@ chk "WSL の bash（bash_profile → bashrc → zshenv）も同じに絞る" tes
 nb="$(env -i HOME="$H" PATH="$IN" bash -lc 'echo "P=$PATH"' 2>/dev/null | sed -n 's/^P=//p')"
 chk "WSL でない bash の PATH は変えない" test "$(mnt "$nb")" = "$(mnt "$IN")"
 
+MISE="$(command -v mise)" || { echo "FAIL mise が無い（install.sh の検査が使う）"; exit 1; }
 # install.sh のリンク: 偽の Windows を $T/c に作る
 WIN="$T/c/WINDOWS/system32"; YANK="$T/c/Users/t/AppData/Local/Microsoft/WinGet/Links/win32yank.exe"
 mkdir -p "$T/bin" "$WIN/WindowsPowerShell/v1.0" "$(dirname "$YANK")"
@@ -49,13 +50,13 @@ SH
 printf '#!/bin/sh\n[ "$1" = -u ] || exit 1\nprintf "%%s\\n" "$2" | sed -e "s|^C:|%s/c|" -e "s|\\\\\\\\|/|g"\n' "$T" > "$T/bin/wslpath"
 chmod 755 "$WIN/cmd.exe" "$T/bin/wslpath"
 : > "$WIN/WindowsPowerShell/v1.0/powershell.exe"; : > "$YANK"
-run() { env -i HOME="$1" PATH="$T/bin:$WIN:/usr/bin:/bin" ${2:+WSL_DISTRO_NAME=$2} DOTFILES_LINKS_ONLY=1 DOTFILES_ALLOW_WORKTREE=1 sh "$ROOT/install.sh" 2>&1; }
+run() { env -i HOME="$1" PATH="$T/bin:$WIN:/usr/bin:/bin" ${2:+WSL_DISTRO_NAME=$2} DOTFILES_MISE="$MISE" DOTFILES_LINKS_ONLY=1 DOTFILES_ALLOW_WORKTREE=1 sh "$ROOT/install.sh" 2>&1; }
 run "$T/h1" Test >/dev/null
 chk "WSL: powershell.exe を ~/.local/bin にリンクする" \
   test "$(readlink "$T/h1/.local/bin/powershell.exe")" = "$WIN/WindowsPowerShell/v1.0/powershell.exe"
 chk "WSL: winget の win32yank.exe を ~/.local/bin にリンクする" test "$(readlink "$T/h1/.local/bin/win32yank.exe")" = "$YANK"
 o2="$(run "$T/h1" Test)"
-case "$o2" in *link:*|*warning*) ng "WSL: 2 回目は何も出さない: $o2" ;; *) ok "WSL: 2 回目は何も出さない" ;; esac
+case "$o2" in *link:*|*warning*|*created*) ng "WSL: 2 回目は何も出さない: $o2" ;; *) ok "WSL: 2 回目は何も出さない" ;; esac
 rm "$YANK"
 o3="$(run "$T/h2" Test)"
 case "$o3" in *warning:*win32yank*winget*) w=1 ;; *) w= ;; esac

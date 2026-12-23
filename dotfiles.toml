@@ -1,0 +1,114 @@
+# この端末に置くもの（mac / linux）の宣言。mise の [dotfiles] と [bootstrap]（https://mise.jdx.dev/dotfiles.html ）で、install.sh が適用する。
+# 道具は config/mise/config.toml。Windows は windows/install.ps1（この宣言は使わない）。
+#   dotf dot status    宣言と今の端末の違い        dotf dot diff    適用すると変わる内容
+#   dotf dot apply     リンクと設定だけ適用        dotf run <名前>  下の [tasks] を 1 つだけ実行
+# ファイル名が mise.toml でないのは、このリポジトリ（と worktree）で作業するときに mise が自動で読まないため。読むのは bin/dotf だけ
+min_version = "2026.11.3"
+
+[settings]
+history.enabled = false # 設定の履歴はこのリポジトリの git に任せる（mise の自動の記録は使わない）
+
+# "~/<配置先>" = "<リポジトリ内のパス>" はシンボリックリンク（編集が保存した瞬間に効く）
+[dotfiles]
+# シェル
+"~/.zshenv" = "shell/zshenv"
+"~/.zprofile" = "shell/zprofile"
+"~/.zshrc" = "shell/zshrc"
+"~/.bashrc" = "shell/bashrc"
+"~/.bash_profile" = "shell/bash_profile"
+
+# 道具の設定
+"~/.config/mise/config.toml" = "config/mise/config.toml"
+"~/.config/starship.toml" = "config/starship.toml"
+"~/.config/bat/config" = "config/bat/config"
+"~/.config/git/config" = "config/git/config"
+"~/.config/git/ignore" = "config/git/ignore"
+"~/.config/git/hooks-nosign" = "config/git/hooks-nosign"
+"~/.config/tmux/tmux.conf" = "config/tmux/tmux.conf"
+"~/.config/ghostty/config" = "config/ghostty/config"
+"~/.config/herdr/config.toml" = "config/herdr/config.toml"
+"~/.config/nvim" = "config/nvim"
+"~/.config/yazi" = "config/yazi"
+
+# エージェントの共通の指示と skill（handoff は Claude Code だけ）
+"~/.claude/CLAUDE.md" = "config/agents/AGENTS.md"
+"~/.codex/AGENTS.md" = "config/agents/AGENTS.md"
+"~/.claude/skills/issue" = "config/agents/skills/issue"
+"~/.claude/skills/wrap-up" = "config/agents/skills/wrap-up"
+"~/.claude/skills/handoff" = "config/agents/skills/handoff"
+"~/.agents/skills/issue" = "config/agents/skills/issue"
+"~/.agents/skills/wrap-up" = "config/agents/skills/wrap-up"
+"~/.pi/agent/AGENTS.md" = "config/agents/AGENTS.md"
+
+# Claude Code
+"~/.claude/settings.json" = "config/claude/settings.json"
+"~/.claude/statusline.sh" = "config/claude/statusline.sh"
+
+# pi（herdr が extensions に自分のファイルを書くので、ディレクトリごとリンクしない）
+"~/.pi/agent/mcp.json" = "config/pi/mcp.json"
+"~/.pi/agent/subagents.json" = "config/pi/subagents.json"
+"~/.pi/agent/extensions/handoff.ts" = "config/pi/extensions/handoff.ts"
+"~/.pi/agent/extensions/guard.ts" = "config/pi/extensions/guard.ts"
+"~/.pi/agent/extensions/status.ts" = "config/pi/extensions/status.ts"
+"~/.pi/agent/agents/plan.md" = "config/pi/agents/plan.md"
+"~/.pi/agent/agents/impl.md" = "config/pi/agents/impl.md"
+"~/.pi/agent/agents/verify.md" = "config/pi/agents/verify.md"
+"~/.pi/agent/agents/explore.md" = "config/pi/agents/explore.md"
+
+# コマンド
+"~/.local/bin/dotf" = "bin/dotf"
+"~/.local/bin/agent-status" = "bin/agent-status"
+"~/.local/bin/notify" = "bin/notify"
+"~/.local/bin/codex-review" = "bin/codex-review"
+"~/.local/bin/integrate" = "bin/integrate"
+"~/.local/bin/integrate-hook" = "bin/integrate-hook"
+"~/.local/bin/handoff" = "bin/handoff"
+"~/.local/bin/context-nudge" = "bin/context-nudge"
+"~/.local/bin/claude-env" = "bin/claude-env"
+"~/.local/bin/agent-pane" = "bin/agent-pane"
+"~/.local/bin/geoview" = "bin/geoview"
+
+# ssh
+"~/.ssh/config" = "ssh/config"
+"~/.ssh/config.mux" = "ssh/config.mux"
+"~/.ssh" = { permissions = "0700" }
+
+# リンクしないもの
+# mise は .node-version などの版を入れるたびにグローバルの lock に書き足すので、写す（リンクだとリポジトリが変わる）
+"~/.config/mise/mise.lock" = { source = "config/mise/mise.lock", mode = "copy" }
+# git config --global の書き込み先を端末ローカルにする（無いと ~/.config/git/config = リポジトリ側が書き換わる）。あれば触らない
+"~/.gitconfig" = { content = "", permissions = "0644", create_if_missing = true }
+# ponytail の band（プロンプトの上の行）を既定で隠す。あれば触らない（出し続ける端末は中身を on にする）
+"~/.claude/.ponytail-band" = { content = "off\n", permissions = "0644", create_if_missing = true }
+
+# 道具が自分でも書き込む設定は結合する: 元にあるキーだけをその値にし、ほかのキー・コメント・並びは残す。
+# 元から消したキーは端末に残る（要らなければ手で消す）。読めないファイルは書き換えずに止まる
+"~/.pi/agent/settings.json/dotfiles" = { source = "config/pi/settings.json", merge = true }
+"~/.codex/config.toml/dotfiles" = { source = "config/codex/config.toml.tera", merge = true, template = "tera", permissions = "0600" }
+"~/.codex/config.toml" = { permissions = "0600" }
+
+# zsh のプラグイン（コミットを固定。上げるときは ref を直す）
+[bootstrap.repos]
+"~/.local/share/zsh/plugins/zsh-autosuggestions" = { url = "https://github.com/zsh-users/zsh-autosuggestions.git", ref = "85919cd1ffa7d2d5412f6d3fe437ebdbeeec4fc5" }
+"~/.local/share/zsh/plugins/zsh-syntax-highlighting" = { url = "https://github.com/zsh-users/zsh-syntax-highlighting.git", ref = "e6683f20e5c38d3e5447f45845d04ddda75d0f23" }
+
+# 宣言で書けない手順。1 つずつ独立で、何度実行しても安全。install.sh は bootstrap で全部を実行する
+[tasks.bootstrap]
+description = "下の手順をすべて実行する（install.sh の最後）"
+depends = ["zsh", "agents", "nvim", "mac"]
+
+[tasks.zsh]
+description = "zsh（無い端末だけ）と、道具の補完"
+run = "sh setup/zsh.sh"
+
+[tasks.agents]
+description = "Codex の本体とプラグイン、tinymemory の hook"
+run = "sh setup/agents.sh"
+
+[tasks.nvim]
+description = "Neovim のプラグインを lazy-lock.json の版に揃える"
+run = "sh setup/nvim.sh"
+
+[tasks.mac]
+description = "Homebrew とスクリーンショットの設定（mac だけ）"
+run = '[ "$(uname -s)" != Darwin ] || sh mac/setup.sh'

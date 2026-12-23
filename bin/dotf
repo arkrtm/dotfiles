@@ -1,0 +1,19 @@
+#!/bin/sh
+# dotfiles の宣言（dotfiles.toml）を読ませて mise を実行する。どこから呼んでもよい
+#   dotf dot status・dotf dot diff・dotf dot apply・dotf tasks・dotf run <名前>
+#   DOTFILES_MISE  使う mise（既定は ~/.local/bin/mise。検査が一時ホームで使う）
+set -eu
+self="$0"
+while [ -L "$self" ]; do # リンク（~/.local/bin/dotf）をたどって、リポジトリの場所を得る
+  t="$(readlink "$self")"
+  case "$t" in /*) self="$t" ;; *) self="$(dirname "$self")/$t" ;; esac
+done
+D="$(cd -P "$(dirname "$self")/.." && pwd)"
+# worktree（.git がファイル）で適用すると、リンクが worktree を指し、worktree を消すと設定が読めなくなる
+if [ -f "$D/.git" ] && [ -z "${DOTFILES_ALLOW_WORKTREE:-}" ]; then
+  echo "$(basename "$0"): worktree からは実行しない（元のチェックアウトで実行する）" >&2
+  exit 1
+fi
+# DOTFILES は config/codex/config.toml.tera が使う
+export DOTFILES="$D" MISE_OVERRIDE_CONFIG_FILENAMES=dotfiles.toml MISE_TRUSTED_CONFIG_PATHS="$D${MISE_TRUSTED_CONFIG_PATHS:+:$MISE_TRUSTED_CONFIG_PATHS}"
+exec "${DOTFILES_MISE:-$HOME/.local/bin/mise}" -C "$D" "$@"

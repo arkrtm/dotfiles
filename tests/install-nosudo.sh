@@ -84,13 +84,13 @@ if [ "${1:-}" = --check ]; then
   # zsh の補完: install.sh が書き出した補完を、対話 zsh の compinit が読む
   c="$(clean script -qec "$HOME/.local/bin/zsh -ic 'print -r -- \${_comps[gh]}/\${_comps[mise]}/\${_comps[uv]}/\${_comps[uvx]}/\${_comps[rg]}/\${_comps[fd]}'" /dev/null 2>&1 | tr -d '\r' | sed "s/$(printf '\033')\[[?0-9;]*[a-zA-Z]//g" || true)"
   [ "$c" = "_gh/_mise/_uv/_uvx/_rg/_fd" ] && ok "対話 zsh に gh・mise・uv・uvx・rg・fd の補完がある" || ng "zsh の補完: $c"
-  # zsh のプラグイン: install.sh に書いたコミット（2 回の install の後。再実行でも変わらない）
+  # zsh のプラグイン: dotfiles.toml に書いたコミット（2 回の install の後。再実行でも変わらない）
   n=0
-  for p in $(grep -o 'zsh-users/[a-z-]*@[0-9a-f]\{40\}' "$HOME/dotfiles/install.sh"); do
+  for p in $(sed -n 's|.*github.com/\(zsh-users/[a-z-]*\)\.git", ref = "\([0-9a-f]\{40\}\)".*|\1@\2|p' "$HOME/dotfiles/dotfiles.toml"); do
     r="${p%@*}"; h="$(git -C "$HOME/.local/share/zsh/plugins/${r#*/}" rev-parse HEAD 2>/dev/null || true)"
     if [ "$h" = "${p#*@}" ]; then n=$((n + 1)); else ng "zsh のプラグイン $r が ${p#*@} でない（${h:-なし}）"; fi
   done
-  [ "$n" = 2 ] && ok "zsh のプラグイン 2 つが install.sh に書いたコミットで、再実行でも変わらない" || ng "固定したプラグインの数: $n"
+  [ "$n" = 2 ] && ok "zsh のプラグイン 2 つが dotfiles.toml に書いたコミットで、再実行でも変わらない" || ng "固定したプラグインの数: $n"
 
   p="$(clean "$HOME/.local/bin/zsh" -lc 'echo "$PATH"' 2>&1 || true)"
   case "$p" in "$HOME/.local/bin:$HOME/.local/share/mise/shims:"*) ok "ログイン zsh（zprofile）でも PATH の先頭はユーザー領域で重複が無い" ;; *) ng "ログイン zsh の PATH: $p" ;; esac
@@ -98,15 +98,13 @@ if [ "${1:-}" = --check ]; then
   [ "$sh" = "$HOME/.local/bin/tinymemory" ] && ok "tinymemory の shim が ~/.local/bin にある（Claude Code の hook が探す場所）" || ng "tinymemory の shim: ${sh:-なし}"
 
   # Codex: 公式のインストーラーで ~/.local/bin に入り、起動ファイルに PATH を書き足さない。config.toml はテンプレートと既存の結合で、
-  # 既存は 1 回だけ退避（2 回目は意味が同じなので退避しない）。テンプレートに無い表は値ごと残る。ponytail が入り、tinymemory の hook がある
+  # テンプレートに無い表は値ごと残る。ponytail が入り、tinymemory の hook がある
   cv="$(clean "$HOME/.local/bin/codex" --version 2>&1 || true)"
   case "$cv" in codex-cli*) ok "codex が ~/.local/bin に入り動く（$cv）" ;; *) ng "codex が動かない: $cv" ;; esac
   grep -l 'Codex installer' "$HOME"/dotfiles/shell/* "$HOME/.profile" "$HOME/.bashrc" "$HOME/.zshrc" 2>/dev/null | grep . && ng "Codex のインストーラーが起動ファイルに書き足した" || ok "Codex のインストーラーは起動ファイルを変えない"
   CT="$HOME/.codex/config.toml"
   if ! grep -q '@HOME@' "$CT" && grep -qxF "writable_roots = [\"$HOME/.tinymemory\"]" "$CT" && grep -qx 'model_reasoning_effort = "xhigh"' "$CT" && grep -qx 'model = "gpt-6.1-sol"' "$CT" \
     && grep -qxF '[plugins."ponytail@ponytail"]' "$CT" && grep -qx '\[mcp_servers.linear\]' "$CT"; then ok "config.toml はテンプレートから生成される"; else ng "config.toml: $(cat "$CT")"; fi
-  bk="$(ls "$CT".bak.* 2>/dev/null || true)"
-  [ "$(echo "$bk" | grep -c .)" = 1 ] && grep -qx 'model = "old"' "$bk" && ok "既存の config.toml は 1 回だけ退避される" || ng "config.toml の退避: ${bk:-なし}"
   grep -qxF '[hooks.state."a:session_start:0:0"]' "$CT" && grep -qx 'trusted_hash = "sha256:aa"' "$CT" && grep -qxF '[projects."/x"]' "$CT" \
     && ! grep -q 'model = "old"' "$CT" && grep -qx '\[other\]' "$CT" && grep -qx 'k = 1' "$CT" && ok "テンプレートに無い表（Codex が書いた承認・信頼・ほか）は値ごと残る" || ng "引き継ぎ: $(cat "$CT")"
   clean "$HOME/.local/bin/codex" plugin list 2>/dev/null | grep -q 'ponytail@ponytail  *installed, enabled' && ok "Codex に ponytail が入る" || ng "Codex に ponytail が入っていない"
@@ -121,22 +119,13 @@ if [ "${1:-}" = --in-container ]; then
   DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends git curl ca-certificates libatomic1 >/dev/null
   useradd -m -s /bin/bash u
   cp -R /src /home/u/dotfiles && chown -R u:u /home/u/dotfiles
-  # 既存の config.toml: 退避されること、テンプレートに無い表（承認・信頼・[other]）が値ごと残ること
+  # 既存の config.toml: テンプレートに無い表（承認・信頼・[other]）が値ごと残ること
   mkdir -p /home/u/.codex && printf 'model = "old"\n\n[projects."/x"]\ntrust_level = "trusted"\n\n[hooks.state."a:session_start:0:0"]\ntrusted_hash = "sha256:aa"\n\n[other]\nk = 1\n' > /home/u/.codex/config.toml && chown -R u:u /home/u/.codex
   for run in 1 2; do # 2 回目は「再実行しても安全」の確認
     su - u -c "sh ~/dotfiles/install.sh" >/tmp/install.log 2>&1 || { tail -40 /tmp/install.log; echo "FAIL install.sh（$run 回目）が失敗した"; exit 1; }
     # 想定外の warning / error は失敗にする
     if grep -iE "warning|error" /tmp/install.log; then echo "FAIL install.sh（$run 回目）が warning / error を出した"; exit 1; fi
   done
-  # テンプレートと混ぜられない config.toml（command 方式の [mcp_servers.linear]）では、フルの install.sh も config.toml の生成で止まり、
-  # config.toml を変えず退避もしない。確かめた後は元に戻す（--check は 2 回目までの結果を見る）
-  C=/home/u/.codex/config.toml
-  cp -p "$C" /tmp/keep.toml && printf '[mcp_servers.linear]\ncommand = "npx"\n' > "$C" && cp -p "$C" /tmp/bad.toml
-  nb="$(ls "$C".bak.* | wc -l)"
-  if su - u -c "sh ~/dotfiles/install.sh" >/tmp/install.log 2>&1; then tail -40 /tmp/install.log; echo "FAIL install.sh が command 方式の linear で止まらなかった"; exit 1; fi
-  grep -qF 'mcp_servers.linear' /tmp/install.log && ! grep -qx 'done.' /tmp/install.log && cmp -s "$C" /tmp/bad.toml && [ "$(ls "$C".bak.* | wc -l)" = "$nb" ] \
-    || { tail -40 /tmp/install.log; echo "FAIL command 方式の linear で、理由を出して止まり config.toml を変えず退避しないこと"; exit 1; }
-  cp -p /tmp/keep.toml "$C"
   # lock の checksum を書き換えると、install.sh は理由を出して止まり、その道具を入れない（jq の linux の 2 つの checksum を 0 にする）。確かめた後は戻す
   K=/home/u/dotfiles/config/mise/mise.lock
   cp -p "$K" /tmp/keep.lock

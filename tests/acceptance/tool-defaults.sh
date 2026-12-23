@@ -32,8 +32,8 @@ sed -e '/^Include config.mux$/d' -e "s|^Include config.local\$|Include $L|" "$RO
 w="$(ssh -G -F "$T/win" example.invalid 2>/dev/null)"
 chk "config.mux の無い端末（Windows）は多重化せずソケットのパスも無く、keepalive は効く" \
   sh -c 'printf "%s\n" "$1" | grep -qx "controlmaster false" && ! printf "%s\n" "$1" | grep -q "^controlpath " && printf "%s\n" "$1" | grep -qx "serveraliveinterval 60"' sh "$w"
-chk "install.sh が config.mux をリンクする" grep -q '^ssh/config\.mux  *\.ssh/config\.mux$' "$ROOT/install.sh"
-chk "install.sh が config.mux を 600 にする" grep -q '^chmod 600 .*ssh/config\.mux' "$ROOT/install.sh"
+chk "dotfiles.toml が config.mux をリンクする" grep -qxF '"~/.ssh/config.mux" = "ssh/config.mux"' "$ROOT/dotfiles.toml"
+chk "install.sh が config.mux を 600 にする" grep -q '^chmod 600 .*ssh/config\.mux' "$ROOT/setup/links.sh"
 
 # git
 G="$ROOT/config/git/config"

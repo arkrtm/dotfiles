@@ -50,7 +50,8 @@ chk "shell/README.md に端末ごとの設定と秘密の置き場がある" \
 # compaudit の「自分だけのグループなら group が書けてもよい」例外を外す（端末に依らず厳しい条件にする）
 if [ -n "$ZSH" ]; then
   H2="$T/h2"; mkdir "$H2"
-  (umask 002; env -i HOME="$H2" PATH=/usr/bin:/bin DOTFILES_LINKS_ONLY=1 DOTFILES_ALLOW_WORKTREE=1 sh "$ROOT/install.sh" >/dev/null 2>&1)
+  MISE="$(command -v mise)" || { echo "FAIL mise が無い（install.sh の検査が使う）"; exit 1; }
+  (umask 002; env -i HOME="$H2" PATH=/usr/bin:/bin DOTFILES_MISE="$MISE" DOTFILES_LINKS_ONLY=1 DOTFILES_ALLOW_WORKTREE=1 sh "$ROOT/install.sh" >/dev/null 2>&1)
   chk "install.sh（リンクだけ）が補完の置き場を作る" test -d "$H2/.local/share/zsh/site-functions"
   printf '#compdef dotfilesprobe\n_dotfilesprobe() { _files }\n' 2>/dev/null > "$H2/.local/share/zsh/site-functions/_dotfilesprobe"
   zi() { env -i HOME="$H2" LOGNAME=dotfiles-nogroup PATH=/usr/bin:/bin "$ZSH" -i -c "$1" </dev/null 2>&1; }
