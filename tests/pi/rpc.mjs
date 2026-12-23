@@ -114,7 +114,8 @@ await session("openai/mock", async ({ send, settled }) => {
 });
 
 if (spawnSync("uv", ["--version"]).status === 0) await session("openai/mock", async ({ send, settled }) => {
-	const calls = [["x = 20\nx + 1"], ["import subprocess; subprocess.run(['echo', 'child'])\nprint(x + 2)"], ["1/0"], ["import time; time.sleep(60)", 1], ["'x' in globals()"], ["import os, threading, time; threading.Thread(target=lambda: (time.sleep(0.3), os._exit(0))).start()"], ["import time; print('あ' * 50000)"], ["import os; os.system('git push')"]];
+	const calls = [["x = 20\nx + 1"], ["import subprocess; subprocess.run(['echo', 'child'])\nprint(x + 2)"], ["1/0"], ["import time; time.sleep(60)", 1], ["'x' in globals()"], ["import os, threading, time; threading.Thread(target=lambda: (time.sleep(0.3), os._exit(0))).start()"], ["import time; print('あ' * 50000)"],
+		["import os, subprocess\nprint('PID', subprocess.Popen(['sleep', '300'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).pid)"], ["os._exit(1)"], ["import os; os.system('git push')"]];
 	reply = async (t) => { const n = results(t).length, c = calls[n]; if (n === 6) await sleep(800); return c ? { tools: [["python", { code: c[0], ...(c[1] ? { timeout: c[1] } : {}) }]] } : { text: "おわり" }; };
 	send({ type: "prompt", message: "計算して" }); await settled();
 	const r = results(requests.at(-1)), why = JSON.stringify(r);
@@ -122,7 +123,12 @@ if (spawnSync("uv", ["--version"]).status === 0) await session("openai/mock", as
 	chk("python: 変数が残り、子の出力も順に混ざる", /child[^]*22/.test(r[1]), why);
 	chk("python: 例外を見せて続ける", /ZeroDivisionError/.test(r[2]), why);
 	chk("python: 時間切れで止め、次は新しい Python", /時間切れ/.test(r[3]) && r[4] === "False", why);
-	chk("python: guard が code も見る", /統合は integrate で行う/.test(r[7]), why);
+	chk("python: guard が code も見る", /統合は integrate で行う/.test(r[9]), why);
+	const pid = Number(/PID (\d+)/.exec(r[7])?.[1]);
+	const alive = () => { const s = spawnSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" }).stdout.trim(); return s !== "" && !s.startsWith("Z"); };
+	for (let i = 0; i < 40 && alive(); i++) await sleep(50);
+	chk("python: 落ちたら、起動した子も止める", pid > 0 && !alive(), `${pid} ${why.slice(-500)}`);
+	if (pid > 0 && alive()) process.kill(pid);
 	chk("python: 呼び出しの間に終わっていたら、新しく始める", r[6].includes("あ"), why.slice(0, 900));
 	chk("python: 長い日本語の出力を壊さない", !r[6].includes("\uFFFD"), "");
 }); else console.log("省いた python ツールの検査（uv が無い）");

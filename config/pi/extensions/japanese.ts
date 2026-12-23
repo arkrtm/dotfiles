@@ -11,7 +11,9 @@ export default function japanese(pi: ExtensionAPI) {
 	pi.on("turn_end", (event, ctx) => {
 		if (told || !ctx.hasUI || event.outcome !== "completed" || event.message.role !== "assistant") return;
 		const text = event.message.content.flatMap((c) => (c.type === "text" ? [c.text] : [])).join("\n");
-		const r = spawnSync("japanese-check", { input: JSON.stringify({ last_assistant_message: text }), encoding: "utf8", timeout: 5000 });
+		const env = { ...process.env };
+		delete env.CLAUDE_CODE_ENTRYPOINT; // claude -p の中から起動しても効かせる
+		const r = spawnSync("japanese-check", { env, input: JSON.stringify({ last_assistant_message: text }), encoding: "utf8", timeout: 5000 });
 		if (r.status !== 2) return;
 		told = true;
 		return { entries: [...event.entries, { type: "custom_message", customType: "japanese", content: r.stderr.trim(), display: false }], continue: true };

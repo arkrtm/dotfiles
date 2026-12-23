@@ -60,7 +60,7 @@ export default function python(pi: ExtensionAPI) {
 				proc = spawn("uv", ["run", "--quiet", ...extra, "python", "-u", "-c", DRIVER], { cwd: ctx.cwd, detached: true, stdio: ["pipe", "pipe", "pipe"] });
 				const started = proc;
 				started.stdout?.setEncoding("utf8"); started.stderr?.setEncoding("utf8"); // 読み取りの境目で文字を壊さない
-				started.on("close", () => { if (proc === started) proc = undefined; }); // 呼び出しの間に終わっても、次は新しく始める
+				started.on("close", () => { if (proc === started) stop(); }); // 落ちても、起動した子を残さない。次は新しく始める
 			}
 			const p = proc, end = `--end-${randomUUID()}--`;
 			let out = "";
