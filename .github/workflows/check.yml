@@ -26,4 +26,4 @@ jobs:
           echo "$sum  mise-bin" | sha256sum -c - && install -m 755 mise-bin "$HOME/.local/bin/mise" -D && rm mise-bin
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - run: sh scripts/check
-        env: { PACKAGES: 1 } # pi の package も本物を入れて検査する
+      - run: PACKAGES=1 sh tests/acceptance/pi.sh # pi の package も本物を入れて検査する

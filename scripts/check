@@ -24,10 +24,8 @@ for t in static install acceptance; do
 done
 i=0
 while :; do # 終わりかけの子を少し待つ。環境の 1 項目が TMPDIR=$D と完全に同じプロセスだけ（部分一致で別のものに当たらない）
-  procs=""
-  for e in /proc/[0-9]*/environ; do
-    cat "$e" 2>/dev/null | tr '\0' '\n' | grep -qxF -e "TMPDIR=$D" -e "TMUX_TMPDIR=$D" && procs="$procs ${e#/proc/}"
-  done
+  # 1 回の grep で全部を見る（プロセスごとに子を起こすと、重い端末では待ちが 30 秒を超える）
+  procs="$(grep -lzxF -e "TMPDIR=$D" -e "TMUX_TMPDIR=$D" /proc/[0-9]*/environ 2>/dev/null | sed 's|^/proc/||')"
   if [ -z "$procs" ] || [ "$i" -ge 30 ]; then break; fi
   i=$((i + 1)); sleep 0.1
 done
