@@ -41,6 +41,9 @@ command -v starship >/dev/null && eval "$(starship init zsh)"
 # fzf: Ctrl-R 履歴検索 / Ctrl-T ファイル / Alt-C ディレクトリ移動（bindkey -v の後に読む）
 command -v fzf >/dev/null && source <(fzf --zsh)
 
+# zoxide: z <名前の一部> でよく行く場所へ、zi で選んで移動（cd は変えない）
+command -v zoxide >/dev/null && eval "$(zoxide init zsh)"
+
 # ls / cat 自体は置き換えない（Claude Code 等が実行するコマンドの挙動を変えないため）
 # eza の無い端末（Homebrew の無い mac。eza は mac では mise.lock の対象外で Brewfile）では ll・la は ls
 if command -v eza >/dev/null; then
@@ -52,7 +55,6 @@ else
   alias la='ls -lAh'
 fi
 alias lg='lazygit'
-alias lzd='lazydocker'
 # 並列作業: git worktree を作ってその中で Claude Code を起動（cw <名前>）
 # tmux の新しいウィンドウ（C-g c）で実行すると、状態表示もウィンドウごとに出る
 cw() { claude -w "$@"; }

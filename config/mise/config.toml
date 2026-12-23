@@ -8,6 +8,8 @@ bat = "latest"
 "aqua:eza-community/eza" = { version = "latest", os = ["linux", "windows"] }
 fzf = "latest"
 starship = "latest"
+zoxide = "latest" # z <名前の一部> で移動、zi で選ぶ
+ast-grep = "latest" # 構文で検索・置換（エージェントの一括の書き換えにも）
 gh = "latest"
 jq = "latest" # tests/acceptance と tests/static.sh が使う（Ubuntu / WSL には既定で無い）
 gitleaks = "latest" # bin/integrate の関門（秘密）が使う
@@ -15,6 +17,8 @@ shellcheck = "0.11.0" # tests/static.sh が使う。版を固定する（新し�
 
 # 言語ツール（Python のランタイムは uv。Node は mise: プロジェクトの mise.toml・.node-version・.nvmrc の版、無ければ最新の LTS）
 uv = "latest"
+ty = "latest" # 型検査と LSP
+ruff = "latest" # lint・整形と LSP
 node = "lts"
 
 # AI エージェントの長期記憶（Claude Code / Codex 共通）
@@ -26,10 +30,11 @@ node = "lts"
 
 # tmux: 公式の静的ビルド（sudo・Homebrew 不要、mac / linux 共通。Windows 版は無い）
 "aqua:tmux/tmux-builds" = { version = "latest", os = ["linux", "macos"] }
+herdr = { version = "latest", os = ["linux", "macos"] } # エージェントの多重化（Windows は winget）
 
-# git / docker の TUI
+# git
 lazygit = "latest"
-lazydocker = "latest"
+delta = "latest" # diff の表示（~/.gitconfig の pager。config/git/README.md）
 
 # エディタ・ファイラー
 "aqua:neovim/neovim" = "latest" # backend を書くのは、登録の既定（vfox）が lock があっても GitHub の API を呼び、制限で落ちるため

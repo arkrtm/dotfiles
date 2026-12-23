@@ -1,5 +1,8 @@
 onboarding = false
 
+[update]
+version_check = false # 版は mise.lock（Windows は winget）で決める
+
 # Keybindings ported from ~/.config/tmux/tmux.conf (same keys as tmux, except prefix r/R: see below).
 [keys]
 prefix = "ctrl+g"

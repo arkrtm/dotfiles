@@ -3,6 +3,15 @@
 	email = arkrithm@gmail.com
 [init]
 	defaultBranch = main
+# diff・log は delta で読む（無い端末は less）。エージェントやスクリプトに渡る出力は変わらない
+[core]
+	pager = "if command -v delta >/dev/null 2>&1; then exec delta; else exec less -FRX; fi"
+[interactive]
+	diffFilter = "if command -v delta >/dev/null 2>&1; then exec delta --color-only; else exec cat; fi"
+[delta]
+	navigate = true
+	line-numbers = true
+	syntax-theme = TwoDark
 [pull]
 	rebase = true
 [rebase]
@@ -22,6 +31,14 @@
 	conflictStyle = diff3
 [diff]
 	algorithm = histogram
+	# 動かしただけの行を、変えた行と色で分ける
+	colorMoved = default
+	colorMovedWS = allow-indentation-change
+[commit]
+	# メッセージを書くときに差分を見せる
+	verbose = true
+[branch]
+	sort = -committerdate
 [transfer]
 	# 受け取るオブジェクトを検査する
 	fsckObjects = true

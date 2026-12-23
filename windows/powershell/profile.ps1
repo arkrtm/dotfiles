@@ -86,6 +86,5 @@ function ll { eza -l --git --icons @args }
 function la { eza -la --git --icons @args }
 function lt { eza --tree --level=2 --icons @args }
 function lg { lazygit @args }
-function lzd { lazydocker @args }
 # 並列作業: git worktree を作ってその中で Claude Code を起動（cw <名前>）。herdr の新しいタブで実行すると状態表示もタブごとに出る
 function cw { claude -w @args }
