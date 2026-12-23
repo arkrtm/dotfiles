@@ -144,6 +144,7 @@ for f in $(git -C "$ROOT" ls-files 'tests/*.sh'); do
 done
 
 # ---- 変数名のすぐ後に日本語を続けない（${name} と書く）: mac の sh（bash 3.2）は、続く文字まで変数名として読み、値が消える
+perl -e 1 || ng "perl が動かない（変数名の検査ができない）"
 hits="$(cd "$ROOT" && { git ls-files '*.sh' shell; git grep -lE '^#!.*(sh|bash|zsh)$'; } | sort -u | while IFS= read -r f; do
   perl -ne 'print "$ARGV:$.: $_" if !/^\s*#/ && /(?<!\\)\$[A-Za-z_]\w*[\x80-\xff]/' "$f"; done)"
 [ -z "$hits" ] && ok "変数名のすぐ後に日本語が続いていない" || ng "変数名のすぐ後に日本語が続いている（\${name} と書く）:

@@ -10,22 +10,25 @@ dst="$HOME/.local/bin/git"
 ours() { case "$(readlink "$dst" 2>/dev/null)" in */conda-git/*) return 0 ;; *) return 1 ;; esac; }
 if [ -e "$dst" ] && ! ours; then exit 0; fi # 自分で置いた git には触らない
 
+cd / # 呼んだ場所と HOME の設定を読ませない
+unset MISE_OVERRIDE_CONFIG_FILENAMES
+MISE="${DOTFILES_MISE:-$HOME/.local/bin/mise}"; export MISE_CONFIG_DIR="$D/config/git/mise"
+# 前の版は、ほかの道具と同じ場所に入れていた。使わなくなってから、shim ごと消す
+clean_old() {
+  old="$HOME/.local/share/mise"
+  [ -d "$old/installs/conda-git" ] || return 0
+  MISE_DATA_DIR="$old" "$MISE" uninstall --yes --all conda:git
+  for n in git git-cvsserver git-receive-pack git-shell git-upload-archive git-upload-pack gitk scalar; do rm -f "$old/shims/$n"; done
+}
+
 sys=""
 IFS=:; for d in $PATH; do case "$d" in "$HOME"/*) ;; *) if [ -x "$d/git" ]; then sys="$d/git"; break; fi ;; esac; done; unset IFS
 if [ -n "$sys" ] && "$sys" patch-id --verbatim </dev/null >/dev/null 2>&1; then
   if ours; then rm -f "$dst"; echo "unlink: ${dst}（$sys が新しくなった）"; fi
+  clean_old
   exit 0
 fi
 
-cd / # 呼んだ場所と HOME の設定を読ませない
-unset MISE_OVERRIDE_CONFIG_FILENAMES
-MISE="${DOTFILES_MISE:-$HOME/.local/bin/mise}"; export MISE_CONFIG_DIR="$D/config/git/mise"
-# 前の版は、ほかの道具と同じ場所に入れていたので、shim ごと消す
-old="$HOME/.local/share/mise"
-if [ -d "$old/installs/conda-git" ]; then
-  "$MISE" uninstall --yes --all conda:git
-  for n in git git-cvsserver git-receive-pack git-shell git-upload-archive git-upload-pack gitk scalar; do rm -f "$old/shims/$n"; done
-fi
 export MISE_DATA_DIR="$HOME/.local/share/dotfiles-git"
 "$MISE" install --yes --locked conda:git
 w="$("$MISE" where conda:git)"
@@ -35,3 +38,4 @@ for f in /etc/ssl/certs/ca-certificates.crt /etc/pki/tls/certs/ca-bundle.crt; do
 printf '[http]\n\tsslCAInfo = %s\n[include]\n\tpath = /etc/gitconfig\n' "$ca" > "$w/etc/gitconfig.new"
 mv "$w/etc/gitconfig.new" "$w/etc/gitconfig"
 [ "$(readlink "$dst" 2>/dev/null)" = "$w/bin/git" ] || { ln -sfn "$w/bin/git" "$dst"; echo "link:   $dst -> $w/bin/git"; }
+clean_old
