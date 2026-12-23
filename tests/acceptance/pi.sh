@@ -17,6 +17,7 @@ chk() { n="$1"; shift; if "$@"; then ok "$n"; else ng "$n"; fi; }
 T=""; trap 'trap "" HUP INT TERM; rm -rf ${T:+"$T"}' EXIT
 trap 'exit 1' HUP INT TERM
 T="$(trap '' HUP INT TERM; mktemp -d)"
+export TMPDIR="$T" # npm で入れた pi は、一時ディレクトリの直下にキャッシュを残す
 
 for f in settings mcp subagents; do chk "$f.json は JSON として読める" jq -e . "$P/$f.json" >/dev/null; done
 loose="$(jq -r '.packages[] | if type == "object" then .source else . end | select(test("^npm:.+@[0-9]+\\.[0-9]+\\.[0-9]+$|^git:.+@v[0-9.]+$") | not)' "$P/settings.json")"
