@@ -35,7 +35,7 @@ export default function python(pi: ExtensionAPI) {
 	let proc: ChildProcess | undefined;
 	const stop = () => {
 		// uv の子の Python も一緒に止める
-		if (proc?.pid && WIN) spawnSync("taskkill", ["/T", "/F", "/PID", String(proc.pid)], { windowsHide: true });
+		if (proc?.pid && WIN) proc.exitCode === null && spawnSync("taskkill", ["/T", "/F", "/PID", String(proc.pid)], { windowsHide: true });
 		else if (proc?.pid) try { process.kill(-proc.pid, "SIGKILL"); } catch { /* もう終わっている */ }
 		proc = undefined;
 	};
@@ -84,7 +84,7 @@ export default function python(pi: ExtensionAPI) {
 				p.stdin?.write(`${JSON.stringify({ code: params.code, end })}\n`);
 			});
 			if (state !== "ok" && proc === p) stop();
-			const t = truncateTail(out.split(end)[0].replace(/\r\n/g, "\n"));
+			const t = truncateTail(WIN ? out.split(end)[0].replace(/\r\n/g, "\n") : out.split(end)[0]);
 			const text = [t.truncated ? `（長いので最後の ${t.outputLines} 行だけ）` : "", t.content.trimEnd() || "（出力なし）", state === "ok" ? "" : state].filter(Boolean).join("\n");
 			if (state !== "ok") throw new Error(text);
 			return { content: [{ type: "text", text }], details: {} };

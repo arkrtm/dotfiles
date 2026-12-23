@@ -25,8 +25,8 @@ const AT = String.raw`(?:^|[;&|(\n\x60{]|\b(?:then|do|else)\s)\s*(?:(?:\w+=\S*|s
 const DENY: [RegExp, string][] = [
 	[new RegExp(`${AT}git(?:\\.exe)?\\s+(?:-[cC]\\s*\\S+\\s+|--?[\\w-]+(?:=\\S+)?\\s+)*push\\b`), "git push は使わない。統合は integrate で行う"],
 	[new RegExp(`${AT}gh(?:\\.exe)?\\s+pr\\s+merge\\b`), "gh pr merge は使わない。統合は integrate で行い、PR のマージは人がする"],
-	[new RegExp(`${AT}integrate(?:\\.\\w+)?\\s[^;&|\\n]*--human-approved`), "integrate --human-approved は人が実行する。理由を書いて頼む"],
-	[new RegExp(`${AT}integrate(?:\\.\\w+)?\\s+setup\\s[^;&|\\n]*--force`), "integrate setup --force は人が端末で実行する"],
+	[new RegExp(`${AT}integrate(?:\\.(?:ps1|cmd))?\\s[^;&|\\n]*--human-approved`), "integrate --human-approved は人が実行する。理由を書いて頼む"],
+	[new RegExp(`${AT}integrate(?:\\.(?:ps1|cmd))?\\s+setup\\s[^;&|\\n]*--force`), "integrate setup --force は人が端末で実行する"],
 ];
 
 export function deniedCommand(command: string): string | undefined {
@@ -44,7 +44,7 @@ function slash(p: string): string {
 }
 
 export function toPath(p: string, cwd: string): string {
-	const abs = resolve(cwd, slash(p.replace(/^@/, "")).replace(/^(~|\$HOME|\$\{HOME\}|\$USERPROFILE)(?=\/|$)/, () => homedir()));
+	const abs = resolve(cwd, slash(p.replace(/^@/, "")).replace(/^(~|\$(?:HOME|USERPROFILE)|\$\{(?:HOME|USERPROFILE)\})(?=\/|$)/, () => homedir()));
 	try {
 		return slash(realpathSync.native(abs)); // リンクの先で判定する。Windows の短い名前（USER~1）と大文字小文字も、本当の名前になる
 	} catch {
@@ -105,7 +105,9 @@ export default function guard(pi: ExtensionAPI) {
 	let setupNotice = "";
 
 	pi.on("session_start", (_event, ctx) => {
-		setupNotice = (integrateHook("session-start", { cwd: ctx.cwd }).stdout ?? "").trim();
+		const hook = integrateHook("session-start", { cwd: ctx.cwd });
+		setupNotice = (hook.stdout ?? "").trim();
+		if (WIN && hook.error) ctx.ui.notify(`Git Bash を起動できないので、編集の関門（integrate-hook）が効かない: ${hook.error.message}`, "warning");
 		// 送信の直前のフックは例外でも止まらないので、宛先そのものを届かない場所にする
 		for (const p of new Set(ctx.modelRegistry.getAll().map((m) => m.provider))) {
 			if (!ALLOWED_PROVIDERS.includes(p)) pi.registerProvider(p, { baseUrl: "http://127.0.0.1:9/blocked-by-dotfiles-guard" });

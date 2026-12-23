@@ -12,7 +12,7 @@ for (const [cmd, deny] of [
 	["X=1 git push", true], ["(git push)", true], ["/usr/bin/git push", true], ["if true; then git push; fi", true], ["echo a\ngit push", true],
 	["gh pr merge 1", true], ["integrate --human-approved", true], ["bin/integrate setup --force --kind pr", true], ["git.exe push", true], ["integrate.ps1 --human-approved", true],
 	["git status", false], ["git log --grep push", false], ["git stash push", false], ["git commit -m 'explain git push'", false],
-	["integrate", false], ["integrate setup --show", false], ["gh pr view 1", false], ["grep -r 'git push' .", false],
+	["integrate", false], ["integrate setup --show", false], ["./integrate.py setup --force", false], ["gh pr view 1", false], ["grep -r 'git push' .", false],
 ]) eq(`止める=${deny}: ${JSON.stringify(cmd)}`, Boolean(g.deniedCommand(cmd)), deny);
 
 for (const [code, deny] of [

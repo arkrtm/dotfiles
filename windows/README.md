@@ -115,7 +115,7 @@ Pester 5 が要る（`Install-PSResource Pester -Scope CurrentUser`）。本物�
 
 ## 仕組み
 
-- 何をどこに置くかは `install.ps1` の先頭の表。`-LinksOnly` でリンクだけ
+- 何をどこに置くかは `install.ps1` の先頭の表。`-LinksOnly` でリンクと pi の設定だけ
 - `config/` を共有し、違うものだけ `windows/` に置く: Claude Code の設定・指示・ステータスライン、pi の設定の追加分、herdr、PowerShell のプロファイル、Windows Terminal。共通の側を変えたら、こちらも合わせる（検査が違いを見る）
 - `bin/` のコマンドは Git Bash で動かす。`windows/bin` のラッパーが、PATH の `git.exe` の場所から `bash.exe` を探す。Claude Code が Git Bash を見つけられないときは、ユーザー環境変数 `CLAUDE_CODE_GIT_BASH_PATH` に `bash.exe` のパスを書く
 - `windows/` は LF（`.cmd` だけ CRLF）

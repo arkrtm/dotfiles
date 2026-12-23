@@ -38,6 +38,9 @@ jobs:
           Install-MiseTools -Mise $mise -Dotfiles $PWD -HomeDir $HOME
           pi --version
           if ($LASTEXITCODE) { exit 1 }
+          # 拡張と pi-paseo は、シェルを通さずに shims を起動する
+          node -e "for (const c of ['pi', 'uv', 'tinymemory']) { const r = require('child_process').spawnSync(c, ['--version']); if (r.status !== 0) { console.error(c, r.error ?? String(r.stderr)); process.exit(1); } }"
+          if ($LASTEXITCODE) { exit 1 }
         env:
           GITHUB_TOKEN: ${{ github.token }}
       - run: npm install --prefix "$env:RUNNER_TEMP/pty" node-pty@1.1.0

@@ -8,7 +8,7 @@
  * - 話すのは pi の RPC のうち Paseo が使う分だけ。確認と質問は両方に出し、先に答えた方を使う
  * - Paseo が渡す拡張（発言の番号などを知らせる）は、画面に出ないよう、通知を Paseo だけに送る別の pi を渡して動かす
  * - /paseo: 今の会話をアプリに出す。daemon の起動と、pi-paseo を使う設定も済ませる
- * - ソケットは本人だけが開ける場所に置く。本人の権限で動くものは tmux でも pi に入力できるので、危険は増えない
+ * - ソケットは本人だけが開ける場所に置く（Windows のパイプは、同じ PC のほかのユーザーから名前が見える）。本人の権限で動くものは tmux でも pi に入力できるので、危険は増えない
  */
 import { randomUUID } from "node:crypto";
 import { chmodSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
