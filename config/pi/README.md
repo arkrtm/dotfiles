@@ -14,6 +14,7 @@
 | web の検索と取得 | `pi-web-access`。検索は OpenAI だけ、取得はこの端末から直接（`web-search.json`） |
 | 質問・TODO | `ask_user_question`（スマホでも選べる）・`todo`（`/todos`） |
 | 変更を読んで直させる | `/diff`（`Alt+S`。`pi-slopchop`）: 差分の行に `f` で「直す」、`d` で「説明して」を付け、`s` で入力欄に入れる。送る前に直せる |
+| 画面を短く保つ | `pi-tidy`: ツールの実行と思考を畳む。思考は 1 行、`bash` は最後の 3 行だけが、動いている間その場で流れる。終わった作業は全体が 1 行になる。クリックか `Ctrl+O` で開く |
 | 見た目 | `themes/onedark.json`（端末・Neovim と同じ配色）と `footer.ts`（モデル・ブランチ・未コミットの行数・文脈・ChatGPT の 5 時間と週の枠） |
 | 完了と入力待ちの通知 | `status.ts`（tmux のウィンドウ名と、デスクトップ通知） |
 | 脇道の質問 | `/btw 質問`（会話に残さない） |

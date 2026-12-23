@@ -39,7 +39,8 @@ if node -e 'process.exit(process.features.typescript ? 0 : 1)' 2>/dev/null; then
   mkdir "$T/real"; ln -s real "$T/g" # HOME がリンクでも守る
   o="$(HOME="$T/g" NODE_NO_WARNINGS=1 node "$ROOT/tests/pi/guard.mjs" "$P/extensions/guard.ts" 2>&1)" && ok "guard の判定" || ng "guard の判定: $o"
   [ -z "${V:-}" ] || printf '%s\n' "$o"
-else skip "guard の判定（TypeScript を読める node が無い）"
+  o="$(NODE_NO_WARNINGS=1 node "$ROOT/tests/pi/status.mjs" "$P/extensions/status.ts" 2>&1)" && ok "通知の判定" || ng "通知の判定: $o"
+else skip "guard と通知の判定（TypeScript を読める node が無い）"
 fi
 
 if command -v pi >/dev/null 2>&1 && command -v node >/dev/null 2>&1; then

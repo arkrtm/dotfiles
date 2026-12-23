@@ -17,6 +17,7 @@
       "openai-codex/gpt-6.1-terra": { "reserveTokens": 260000 }
     }
   },
+  "tidy": { "alwaysShowTools": ["edit", "write", "bash"], "bashResultLines": 3 },
   "packages": [
     { "source": "npm:pi-tinymemory@0.1.0", "skills": [] },
     "git:github.com/obra/superpowers@v7.1.0",
@@ -28,6 +29,7 @@
     "npm:@juicesharp/rpiv-todo@2.16.0",
     "npm:pi-context-view@0.10.0",
     "npm:pi-btw@0.11.1",
-    "npm:pi-slopchop@0.10.2"
+    "npm:pi-slopchop@0.10.2",
+    "npm:pi-tidy@0.14.2"
   ]
 }

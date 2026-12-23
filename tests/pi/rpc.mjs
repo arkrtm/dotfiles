@@ -66,7 +66,7 @@ for (const broken of [false, true]) {
 	await session("openai/mock", async ({ send, settled, events }) => {
 		reply = (t) => {
 			if (t.includes("要約の本文")) return { text: "続きを終えた" };
-			if (t.includes("<conversation>")) return { text: "要約の本文" };
+			if (/<conversation>|# Conversation\\n/.test(t)) return { text: "要約の本文" }; // 区切る場所（package が残した記録など）で、pi の頼み方は 2 通り
 			return t.includes("作業の依頼") && requests.length < 9 ? { tools: [["bash", { command: "echo x" }]], tokens: 99000 } : { text: "x" };
 		};
 		// 直近の 20k トークンは要約されずに残る。それより長い発言を 2 つ置くと、古い方だけが要約になる
@@ -146,6 +146,8 @@ await session("openai/mock", async ({ send, settled }) => {
 if (spawnSync("tmux", ["-V"]).status === 0) {
 	const home = process.env.HOME, sock = `${home}/tm`, mark = `${home}/paseo-ext.mjs`, asker = `${home}/asker.ts`;
 	const tmux = (...a) => spawnSync("tmux", ["-u", "-S", sock, "-f", "/dev/null", ...a], { encoding: "utf8" }).stdout;
+	const stopTmux = () => tmux("kill-server");
+	process.once("uncaughtExceptionMonitor", stopTmux); // 例外で終わるときも、検査用の tmux を残さない
 	const screen = () => tmux("capture-pane", "-p", "-S", "-300", "-t", "pc");
 	const type = async (t) => { tmux("send-keys", "-t", "pc", "-l", t); await sleep(300); tmux("send-keys", "-t", "pc", "Enter"); };
 	const id = "00000000-0000-7000-8000-0123456789ab", live = `${agent}/live/0123456789ab.sock`;
@@ -198,6 +200,17 @@ if (spawnSync("tmux", ["-V"]).status === 0) {
 	await type("/paseo"); await until(() => screen().includes("アプリに出した"));
 	const set = JSON.parse(readFileSync(paseo, "utf8")).agents.providers, calls = readFileSync(`${home}/paseo-calls`, "utf8");
 	chk("paseo: /paseo は、ほかの提供元のキーを残して設定し、会話を出す", lstatSync(link).isSymbolicLink() && set.other.env.OTHER_API_KEY === "sk-keep" && set.pi?.command[0].endsWith("/pi-paseo") && /^daemon start\nreload\nimport .*\.jsonl\n$/.test(calls), `${JSON.stringify(set)} ${calls}`);
+
+	if (process.env.PACKAGES) { // 畳んだまま実行中の出力が流れ、終わると 1 行になり、クリックで開く
+		reply = (t) => (JSON.parse(t).at(-1).role === "tool" ? { text: "流し終えた" } : { tools: [["bash", { command: "for i in 1 2 3 4 5 6 7 8; do echo out$i; sleep 0.5; done" }]] });
+		await type("流して");
+		chk("pi-tidy: 畳んだまま、実行中の出力が流れる", await until(() => screen().includes("out4")) && !/out[18]\b/.test(screen()), screen());
+		await until(() => screen().includes("流し終えた") && screen().includes("▸ took"));
+		chk("pi-tidy: 終わると 1 行に畳む", screen().includes("▸ took") && !/out\d/.test(screen()), screen());
+		const y = tmux("capture-pane", "-p", "-t", "pc").split("\n").findLastIndex((l) => l.includes("▸ took")) + 1;
+		for (const c of "Mm") tmux("send-keys", "-t", "pc", "-l", `\x1b[<0;5;${y}${c}`);
+		chk("pi-tidy: クリックで開く", await until(() => screen().includes("out8")), screen());
+	}
 	tmux("kill-session", "-t", "pc"); await until(() => !existsSync(live));
 
 	// 作業の途中で端末の pi が落ちたら（自分では何も伝えられない）、pi-paseo がアプリに終わりを伝える
@@ -217,7 +230,8 @@ if (spawnSync("tmux", ["-V"]).status === 0) {
 	const done = await until(() => seen.some((e) => e.type === "agent_settled")), ends = seen.filter((e) => e.type === "tool_execution_end");
 	chk("paseo: 作業中に端末の pi が落ちると、アプリの作業も終わる", !early && done && ends.length === 1 && ends[0].isError && seen.some((e) => e.id === "a" && !e.success), JSON.stringify(seen).slice(-1500));
 	chk("paseo: 始まりと終わりは 1 回ずつ伝わる", ["agent_start", "agent_settled"].every((t) => seen.filter((e) => e.type === t).length === 1), JSON.stringify(seen.map((e) => e.type)));
-	q.kill(); tmux("kill-server");
+	q.kill(); stopTmux();
+	process.off("uncaughtExceptionMonitor", stopTmux);
 } else console.log("省いた paseo の検査（tmux が無い）");
 
 if (process.env.PACKAGES) {

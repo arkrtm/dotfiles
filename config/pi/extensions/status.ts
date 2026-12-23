@@ -13,20 +13,18 @@ const LONG = 10_000;
 export default function status(pi: ExtensionAPI) {
 	const tmux = !!process.env.TMUX_PANE;
 	if (!tmux && process.env.HERDR_ENV === "1") return;
-	let started = 0;
-	const set = (state: string, message?: string) => (_event: unknown, ctx: ExtensionContext) => {
+	let started = 0; // 作業を始めた時刻。作業中でなければ 0
+	const set = (state: string, ctx: ExtensionContext, message?: string) => {
 		if (tmux) {
 			if (ctx.hasUI) spawn("agent-status", [state, "pi"], { stdio: "ignore" }).on("error", () => {});
-			return;
+		} else if (message && ctx.mode === "tui" && started && Date.now() - started > LONG) {
+			process.stdout.write(`\x1b]777;notify;pi: ${message};${ctx.cwd.replace(/[^ -:<-~]/g, "?")}\x07`);
 		}
-		if (state === "working") started ||= Date.now();
-		if (message && ctx.mode === "tui" && Date.now() - started > LONG) process.stdout.write(`\x1b]777;notify;pi: ${message};${ctx.cwd.replace(/[^ -:<-~]/g, "?")}\x07`);
-		if (state === "done") started = 0;
 	};
-	pi.on("session_start", set("idle"));
-	pi.on("agent_start", set("working"));
-	pi.on("ui_prompt_start", set("waiting", "入力待ち"));
-	pi.on("ui_prompt_end", set("working"));
-	pi.on("agent_settled", set("done", "完了"));
-	pi.on("session_shutdown", set("idle"));
+	pi.on("session_start", (_event, ctx) => set("idle", ctx));
+	pi.on("agent_start", (_event, ctx) => { started ||= Date.now(); set("working", ctx); });
+	pi.on("ui_prompt_start", (_event, ctx) => set("waiting", ctx, "入力待ち"));
+	pi.on("ui_prompt_end", (_event, ctx) => set(started ? "working" : "idle", ctx)); // 作業の外でも、コマンドが確認を出す
+	pi.on("agent_settled", (_event, ctx) => { set("done", ctx, "完了"); started = 0; });
+	pi.on("session_shutdown", (_event, ctx) => set("idle", ctx));
 }
