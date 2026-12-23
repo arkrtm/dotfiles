@@ -61,7 +61,10 @@ rm "$T/h1/.local/bin/win32yank.exe"; echo mine > "$T/h1/.local/bin/win32yank.exe
 chk "WSL: 手で置いた実ファイルは退避する" test "$(cat "$T/h1/.local/bin/"win32yank.exe.bak.*)" = mine -a -L "$T/h1/.local/bin/win32yank.exe"
 rm "$T/h1/.local/bin/"win32yank.exe*; ln -s /mine "$T/h1/.local/bin/win32yank.exe"; run "$T/h1" Test >/dev/null
 chk "WSL: 別の先へのリンクも退避する" test "$(readlink "$T/h1/.local/bin/"win32yank.exe.bak.*)" = /mine -a "$(readlink "$T/h1/.local/bin/win32yank.exe")" = "$YANK"
-rm "$YANK"
+rm "$YANK"; PKG="$T/c/Users/t/AppData/Local/Microsoft/WinGet/Packages/equalsraf.win32yank_Microsoft.Winget.Source_8wekyb3d8bbwe/win32yank.exe"
+mkdir -p "$(dirname "$PKG")"; : > "$PKG"; run "$T/h4" Test >/dev/null
+chk "WSL: winget が Links を作れなかったら、Packages の win32yank.exe をリンクする" test "$(readlink "$T/h4/.local/bin/win32yank.exe")" = "$PKG"
+rm "$PKG"
 o3="$(run "$T/h2" Test)"
 case "$o3" in *warning:*win32yank*winget*) w=1 ;; *) w= ;; esac
 chk "WSL: win32yank.exe が無ければリンクせず warning（powershell.exe はリンクする）" \

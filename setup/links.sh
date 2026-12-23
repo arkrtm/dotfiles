@@ -26,7 +26,10 @@ if cmd="$(command -v cmd.exe)"; then
   ps="$sys32/WindowsPowerShell/v1.0/powershell.exe"
   # cmd.exe は Linux のディレクトリで起動すると UNC パスの警告を出すので、system32 で起動する。Windows のユーザー名は Linux と同じとは限らない
   if lad="$(cd "$sys32" && cmd.exe /c 'echo %LOCALAPPDATA%' 2>/dev/null | tr -d '\r')" && [ -n "$lad" ] && lad="$(wslpath -u "$lad" 2>/dev/null)"; then
-    yank="$lad/Microsoft/WinGet/Links/win32yank.exe"
+    # winget は、Windows で開発者モードか管理者でないと Links にリンクを作れず、本体を Packages に置くだけになる
+    for yank in "$lad/Microsoft/WinGet/Links/win32yank.exe" "$lad/Microsoft/WinGet/Packages/equalsraf.win32yank_"*/win32yank.exe; do
+      if [ -e "$yank" ]; then break; fi
+    done
   fi
 fi
 if [ -e "$ps" ]; then link "$ps" powershell.exe
