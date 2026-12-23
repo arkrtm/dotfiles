@@ -1,4 +1,4 @@
--- コードを「読む」用途向けの最小構成
+-- コードを読み、エージェントの変更をレビューするための構成。キーの一覧は <leader>（スペース）を押して待つ
 
 vim.g.mapleader = " "
 
@@ -32,6 +32,24 @@ vim.api.nvim_create_autocmd("FileType", {
     pcall(vim.treesitter.start, args.buf)
   end,
 })
+
+-- 外部（エージェント）の変更は 'autoread'（0.13 から監視して即座に）で読み直す。変更前には u で戻れる
+
+-- ===== LSP =====
+-- PATH にあるものだけ使う（ty・ruff は mise で入る。ほかはプロジェクトや端末で入れた版）。設定は nvim-lspconfig。
+-- キーは組み込み: grd 定義 / grr 参照 / gri 実装 / grt 型 / grn 改名 / gra 修正 / gO 目次 / K 説明 / ]d 次の診断
+vim.diagnostic.config({ virtual_text = true, severity_sort = true })
+vim.api.nvim_create_autocmd("LspAttach", {
+  callback = function(args)
+    vim.keymap.set("n", "grd", vim.lsp.buf.definition, { buffer = args.buf, desc = "定義へ" })
+    local client = vim.lsp.get_client_by_id(args.data.client_id)
+    if client and client:supports_method("textDocument/completion") then
+      vim.lsp.completion.enable(true, client.id, args.buf, { autotrigger = true })
+    end
+  end,
+})
+
+require("agent").setup()
 
 -- ===== プラグイン（lazy.nvim）=====
 local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
@@ -87,16 +105,72 @@ require("lazy").setup({
   },
 
   {
-    "nvim-telescope/telescope.nvim",
-    dependencies = { "nvim-lua/plenary.nvim" },
-    cmd = "Telescope",
+    "neovim/nvim-lspconfig",
+    lazy = false,
+    config = function()
+      for name, bin in pairs({
+        ty = "ty", ruff = "ruff", rust_analyzer = "rust-analyzer", gopls = "gopls",
+        ts_ls = "typescript-language-server", lua_ls = "lua-language-server",
+      }) do
+        if vim.fn.executable(bin) == 1 then vim.lsp.enable(name) end
+      end
+    end,
+  },
+
+  {
+    "ibhagwan/fzf-lua",
+    cmd = "FzfLua",
+    init = function()
+      -- 選択の画面（送り先・コードの修正など）も fzf にする。最初に呼ばれたときに読み込む
+      vim.ui.select = function(...)
+        require("fzf-lua").register_ui_select()
+        vim.ui.select(...)
+      end
+    end,
+    opts = {},
     keys = {
-      { "<leader>ff", "<cmd>Telescope find_files<cr>", desc = "ファイル検索" },
-      { "<leader>fg", "<cmd>Telescope live_grep<cr>", desc = "全文検索" },
-      { "<leader>fb", "<cmd>Telescope buffers<cr>", desc = "バッファ一覧" },
-      { "<leader>fr", "<cmd>Telescope oldfiles<cr>", desc = "最近開いたファイル" },
-      { "<leader>fs", "<cmd>Telescope git_status<cr>", desc = "git の変更ファイル" },
+      { "<leader>ff", "<cmd>FzfLua files<cr>", desc = "ファイル検索" },
+      { "<leader>fg", "<cmd>FzfLua live_grep<cr>", desc = "全文検索" },
+      { "<leader>fw", "<cmd>FzfLua grep_cword<cr>", desc = "カーソルの語を検索" },
+      { "<leader>fw", "<cmd>FzfLua grep_visual<cr>", mode = "x", desc = "選択範囲を検索" },
+      { "<leader>fb", "<cmd>FzfLua buffers<cr>", desc = "バッファ一覧" },
+      { "<leader>fr", "<cmd>FzfLua oldfiles<cr>", desc = "最近開いたファイル" },
+      { "<leader>fs", "<cmd>FzfLua lsp_live_workspace_symbols<cr>", desc = "シンボル検索" },
+      { "<leader>f.", "<cmd>FzfLua resume<cr>", desc = "前の検索を再開" },
     },
+  },
+
+  -- 変更のレビュー。画面の中で g? がキーの一覧、- でステージ、q で閉じる
+  {
+    "dlyongemallo/diffview-plus.nvim",
+    cmd = { "DiffviewOpen", "DiffviewFileHistory" },
+    opts = function()
+      local close = { { "n", "q", "<cmd>DiffviewClose<cr>", { desc = "閉じる" } } }
+      return { enhanced_diff_hl = true, keymaps = { view = close, file_panel = close, file_history_panel = close } }
+    end,
+    keys = {
+      { "<leader>gd", "<cmd>DiffviewOpen<cr>", desc = "まだコミットしていない変更" },
+      { "<leader>gb", function()
+        -- 統合先は integrate setup の設定、無ければリモートの既定のブランチ
+        local ok, p = pcall(vim.system, { "integrate", "setup", "--show" }, { text = true })
+        local base = ok and p:wait().stdout:match("base=(%S+)") or "HEAD"
+        vim.cmd(("DiffviewOpen origin/%s...HEAD --imply-local"):format(base))
+      end, desc = "ブランチ全体の変更" },
+      { "<leader>gh", "<cmd>DiffviewFileHistory %<cr>", desc = "このファイルの履歴" },
+      { "<leader>gh", ":DiffviewFileHistory<cr>", mode = "x", desc = "選択範囲の履歴" },
+    },
+  },
+
+  -- <leader> などを押して待つと、続きのキーを出す
+  {
+    "folke/which-key.nvim",
+    event = "VeryLazy",
+    opts = { spec = {
+      { "<leader>a", group = "エージェント" },
+      { "<leader>f", group = "探す" },
+      { "<leader>g", group = "変更・履歴" },
+      { "<leader>h", group = "変更のかたまり" },
+    } },
   },
 
   {
@@ -114,6 +188,8 @@ require("lazy").setup({
         map("<leader>hp", gs.preview_hunk, "変更内容を表示")
         map("<leader>hb", function() gs.blame_line({ full = true }) end, "この行の blame")
         map("<leader>hd", gs.diffthis, "ファイル全体の diff")
+        map("<leader>hs", gs.stage_hunk, "ステージする（もう一度で戻す）")
+        map("<leader>hr", gs.reset_hunk, "変更を捨てる")
       end,
     },
   },
