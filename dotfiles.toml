@@ -107,7 +107,11 @@ history.enabled = false # 設定の履歴はこのリポジトリの git に任�
 # 宣言で書けない手順。1 つずつ独立で、何度実行しても安全。install.sh は bootstrap で全部を実行する
 [tasks.bootstrap]
 description = "下の手順をすべて実行する（install.sh の最後）"
-depends = ["zsh", "agents", "nvim", "mac"]
+depends = ["git", "zsh", "agents", "nvim", "mac"]
+
+[tasks.git]
+description = "新しい git（古い git の Linux だけ）"
+run = "sh setup/git.sh"
 
 [tasks.zsh]
 description = "zsh（無い端末だけ）と、道具の補完"

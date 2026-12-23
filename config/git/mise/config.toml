@@ -1,0 +1,3 @@
+# git が古い Linux にだけ入れる git（setup/git.sh）。全端末の道具（config/mise/config.toml）には入れない: 256 MB あり、新しい git のある端末には要らない
+[tools]
+"conda:git" = "latest"

@@ -146,6 +146,18 @@ if [ "${1:-}" = --in-container ]; then
   # mise current は入っていない版も返すので、入った先の node を直接起動して版を見る
   case "$(su - u -c 'cd && "$(~/.local/bin/mise where node)/bin/node" --version' 2>/dev/null)" in v24.*) ;; *) echo "FAIL config.local.toml の node 24 が入っていない"; exit 1 ;; esac
   rm -f /home/u/.config/mise/config.local.toml /home/u/.config/mise/mise.local.lock
+  # git が古い端末（Ubuntu 22.04 など）: --verbatim を知らない git に見せると、新しい git を ~/.local/bin に入れる。
+  # /etc/gitconfig と端末の証明書を使い、一緒に入る openssl などは見せない。システムの git が新しくなったら外す
+  [ ! -e /home/u/.local/bin/git ] || { echo "FAIL 新しい git のある端末に、別の git を入れた"; exit 1; }
+  mv /usr/bin/git /usr/bin/git.real; git.real config --system test.system yes
+  printf '#!/bin/sh\ncase " $* " in *" --verbatim "*) exit 129 ;; esac\nexec /usr/bin/git.real "$@"\n' > /usr/bin/git; chmod 755 /usr/bin/git
+  su - u -c "sh ~/dotfiles/install.sh" >/tmp/install.log 2>&1 || { tail -40 /tmp/install.log; echo "FAIL install.sh（古い git）が失敗した"; exit 1; }
+  su - u -c 'PATH="$HOME/.local/bin:$PATH"; git patch-id --verbatim </dev/null && [ "$(git config test.system)" = yes ] && [ "$(git config http.sslCAInfo)" = /etc/ssl/certs/ca-certificates.crt ] &&
+    git ls-remote -q https://github.com/arkrtm/dotfiles HEAD >/dev/null && [ ! -e ~/.local/bin/openssl ] && [ ! -e ~/.local/share/mise/shims/openssl ]' ||
+    { echo "FAIL 古い git の端末に入れた git"; exit 1; }
+  cmp -s /src/config/git/mise/mise.lock /home/u/dotfiles/config/git/mise/mise.lock || { echo "FAIL 古い git の端末で、git の lock が書き換わった"; exit 1; }
+  mv /usr/bin/git.real /usr/bin/git
+  su - u -c "sh ~/dotfiles/setup/git.sh" && [ ! -L /home/u/.local/bin/git ] || { echo "FAIL システムの git が新しくなっても、入れた git を外さない"; exit 1; }
   exec su - u -c "sh ~/dotfiles/tests/install-nosudo.sh --check"
 fi
 

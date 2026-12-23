@@ -241,7 +241,7 @@ fi
 issue_keys='ARK'
 msgs="$(git log --format=%B "$from..$head")" || fail "コミットメッセージを読めない"
 patches="$(git log -p --format= --diff-merges=remerge --no-renames --no-color --no-ext-diff --text --no-textconv "$from..$head")" \
-  || fail "コミットの差分を取れない（merge コミットの差分を見る --diff-merges=remerge は git 2.36 から。上げ方は dotfiles の INSTALL.md）"
+  || fail "コミットの差分を取れない（merge コミットの差分を見る --diff-merges=remerge は git 2.36 から。dotf run git で入る）"
 rc=0
 { printf 'ブランチ名\t%s\n' "$branch"; printf '%s\n' "$msgs" | sed "s/^/コミットメッセージ$tab/"; printf '%s\n' "$patches" | added; } \
   | found "(^|[^A-Za-z0-9_])($issue_keys)-[0-9]+" -i || rc=$?
