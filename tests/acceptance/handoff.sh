@@ -13,7 +13,7 @@ skip() { echo "省いた $1"; }
 command -v jq >/dev/null 2>&1 || { echo "FAIL jq が無い（mise で入る）"; exit 1; }
 # HOME を替えると mise の shim が設定を読めないので、替える前に本物の jq の場所を PATH の先頭に入れる
 PATH="$(dirname "$(mise which jq 2>/dev/null || command -v jq)"):$PATH"
-unset HERDR_ENV HERDR_PANE_ID HERDR_TAB_ID HERDR_WORKSPACE_ID # herdr の中で走らせても本物の pane を指さない
+unset TMUX TMUX_PANE HERDR_ENV HERDR_PANE_ID HERDR_TAB_ID HERDR_WORKSPACE_ID # herdr の中で走らせても本物の pane を指さない
 T=""
 # 後片づけ: 切り離した裏の処理（setsid。Ctrl-C やグループへの信号が届かない）とその子が後から $T に書き込まないように、止めて、
 # 消えたのを確かめてから消す。handoff・notify・偽の herdr は $T/bin から呼ぶので $T を引数に持つ。後ろの子（ロックを持つ子。
@@ -140,6 +140,29 @@ echo '{"source":"resume"}' | HERDR_ENV=1 HERDR_PANE_ID=w1:p2 handoff --session-s
 # ---- session-start は herdr の外では何もしない
 rm -f "$XDG_STATE_HOME"/handoff-*.cleared; echo '{"source":"clear"}' | handoff --session-start; [ $? = 0 ] && ! ls "$XDG_STATE_HOME"/handoff-*.cleared >/dev/null 2>&1 \
   && ok "--session-start は herdr の外では何もしない" || ng "--session-start が外で印を作った"
+
+# ---- tmux: 本物の tmux の pane で動く偽のエージェント（1 行ずつ読んで記録し、/clear なら SessionStart のフックを呼ぶ）に、/clear と続きが届く
+unset TMUX TMUX_PANE
+if command -v tmux >/dev/null 2>&1; then
+  cat > "$T/bin/fake-agent" <<SH
+#!/bin/sh
+while IFS= read -r l; do echo "\$l" >> "$T/typed"; [ "\$l" = /clear ] && echo '{"source":"clear"}' | handoff --session-start; done
+SH
+  chmod +x "$T/bin/fake-agent"; export TMUX_TMPDIR="$T"
+  tmux -f /dev/null new-session -d "$T/bin/fake-agent"
+  p="$(tmux list-panes -F '#{pane_id}')"; sock="$(tmux display -p '#{socket_path}'),1,0"
+  tmux set -p @agent_pane working; d0="$(done_lines)"
+  TMUX="$sock" TMUX_PANE="$p" handoff "tmux の続き" >/dev/null 2>&1; sleep 0.5
+  [ ! -s "$T/typed" ] && ok "tmux: ターンが終わるまで送らない" || ng "tmux: 作業中に送った: $(cat "$T/typed")"
+  tmux set -p @agent_pane 'done'; settle "$d0"
+  [ "$(sed -n 1p "$T/typed")" = /clear ] && sed -n 2p "$T/typed" | grep -q '^\[handoff .*tmux の続き' && ok "tmux: /clear と続きを送る" || ng "tmux: $(cat "$T/typed" 2>/dev/null) $(tail -n 2 "$XDG_STATE_HOME/handoff.log")"
+  tmux kill-server
+else skip "tmux の中の handoff（tmux が無い）"
+fi
+# 外では、続きを tinymemory next に預ける（古い tinymemory には無いので、失敗したら人に送ってもらう）
+printf '#!/bin/sh\n[ "$1" = next ] && echo "$2" > "%s"\n' "$T/next" > "$T/bin/tinymemory"; chmod +x "$T/bin/tinymemory"
+handoff "預ける続き" 2>"$T/err"; rc=$?
+[ "$rc" = 1 ] && [ "$(cat "$T/next")" = "預ける続き" ] && grep -q '続けて' "$T/err" && ok "外では続きを tinymemory に預ける" || ng "預ける: rc=$rc $(cat "$T/err")"
 
 [ "$fail" = 0 ] && echo "acceptance handoff: ok"
 [ "$fail" = 0 ]
