@@ -1,8 +1,8 @@
 /**
- * footer: 画面の下の 2 行。Claude Code のステータスライン（config/claude/statusline.sh）と同じ並び・アイコン・色にする。
+ * footer: 画面の下の 2 行。何の数字かを言葉で書き、いつもどおりのことは出さない。
  *
- * 1 行目: モデルと thinking → 場所 → ブランチと、まだコミットしていない行数 → セッションの名前
- * 2 行目: 文脈（分母はモデルの窓でなく、pi が要約を始めるところ）→ ChatGPT の枠の 5 時間・週 → ほかの拡張の状態
+ * 1 行目: モデルと thinking │ 場所 │ ブランチと、まだコミットしていない行数 │ セッションの名前
+ * 2 行目: 使った割合。文脈（100% で pi が要約する）│ ChatGPT の枠の 5 時間・週と、枠が戻る時刻。右端に、ほかの拡張の状態
  *
  * 枠は Codex の CLI と同じ公式の窓口に、pi のログインで聞く（ほかには送らない）。公開された API ではないので、読めなければ出さないだけにする。
  * 既製の package は、同じことに 1 万行前後あるので使わない。
@@ -15,9 +15,19 @@ import { type ExtensionAPI, type ExtensionContext, getAgentDir, type Theme } fro
 import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 
 const USAGE = "https://chatgpt.com/backend-api/wham/usage";
-const ICON = { model: "\uec81", dir: "\uf07b", branch: "\ue0a0", ctx: "\uf1c0", h5: "\uf017", d7: "\uf073", reset: "\uf021" }; // Nerd Fonts 3.5.0 以降
+const ICON = { model: "\uec81", dir: "\uf07b", branch: "\ue0a0" }; // Nerd Fonts 3.5.0 以降
 
 type Limit = { used: number; reset: number };
+
+/** ほかの拡張の状態を、見る必要があるときだけの言葉にする。知らない形はそのまま出す */
+function brief(raw: string, theme: Theme): string {
+	const line = raw.replace(/\s+/g, " ").trim(), text = line.replace(/\x1b\[[0-9;]*m/g, "");
+	const am = /^AM ([●○]) a:\d+ d:(\d+)/.exec(text); // pi-automode: 有効か、許可した数、止めた数
+	if (am) return am[1] === "○" ? theme.fg("error", "安全確認オフ") : am[2] === "0" ? "" : theme.fg("warning", `止めた操作 ${am[2]}`);
+	const pony = /ponytail: \S+ (\w+)$/.exec(text);
+	if (pony) return pony[1] === "FULL" ? "" : theme.fg("muted", `ponytail ${pony[1].toLowerCase()}`);
+	return line;
+}
 
 export default function footer(pi: ExtensionAPI) {
 	let limits: { h5?: Limit; d7?: Limit } = {};
@@ -69,7 +79,7 @@ export default function footer(pi: ExtensionAPI) {
 		void quota(ctx);
 
 		const lines = (width: number, theme: Theme, data: { getGitBranch(): string | null; getExtensionStatuses(): ReadonlyMap<string, string> }) => {
-			const dim = (s: string) => theme.fg("dim", s);
+			const dim = (s: string) => theme.fg("dim", s), sep = dim(" │ ");
 			const m = ctx.model, home = homedir();
 			const branch = data.getGitBranch(), name = pi.getSessionName();
 			const cwd = ctx.cwd === home || ctx.cwd.startsWith(`${home}/`) ? `~${ctx.cwd.slice(home.length)}` : ctx.cwd;
@@ -78,29 +88,32 @@ export default function footer(pi: ExtensionAPI) {
 				theme.fg("accent", `${ICON.dir} ${cwd}`),
 				...(branch ? [`${theme.fg("customMessageLabel", `${ICON.branch} ${branch}`)}${changed ? ` ${dim(changed)}` : ""}`] : []),
 				...(name ? [dim(name)] : []),
-			].join("   ");
+			].join(sep);
 
-			const meters = (cells: number) => {
-				const meter = (icon: string, pct: number, warn: number, bad: number, note: string) => {
+			// 狭ければ、バーを短くし、バーを消し、最後に補足（分母・戻る時刻）を消す
+			const meters = ([cells, notes]: [number, boolean]) => {
+				const meter = (label: string, pct: number, note: string) => {
 					const p = Math.round(pct), n = Math.min(cells, Math.round((p / 100) * cells));
-					const bar = cells ? `${"█".repeat(n)}${"░".repeat(cells - n)} ` : "";
-					return `${theme.fg(p >= bad ? "error" : p >= warn ? "warning" : "success", `${icon} ${bar}${p}%`)}${note ? ` ${dim(note)}` : ""}`;
+					const color = p >= 80 ? "error" : p >= 50 ? "warning" : "success";
+					const bar = cells ? `${theme.fg(color, "█".repeat(n))}${dim("░".repeat(cells - n))} ` : "";
+					return `${theme.fg("muted", label)} ${bar}${theme.fg(color, `${p}%`)}${notes ? ` ${dim(note)}` : ""}`;
 				};
-				const limit = (icon: string, l: Limit | undefined, day: boolean) => {
+				const limit = (label: string, l: Limit | undefined, day: boolean) => {
 					if (!l || l.reset < Date.now()) return [];
 					const d = new Date(l.reset), at = `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
-					return [meter(icon, l.used, 50, 80, `${ICON.reset} ${day ? `${d.getMonth() + 1}/${d.getDate()} ` : ""}${at}`)];
+					return [meter(label, l.used, `${day ? `${d.getMonth() + 1}/${d.getDate()} ` : ""}${at} に戻る`)];
 				};
 				const u = ctx.getContextUsage();
 				const full = (u?.contextWindow ?? 0) - (compaction.modelOverrides?.[`${m?.provider}/${m?.id}`]?.reserveTokens ?? compaction.reserveTokens ?? 16_384);
 				const k = (n: number) => `${Math.round(n / 1000)}k`;
 				return [
-					...(u && full > 0 ? [u.tokens === null ? dim(`${ICON.ctx} ?/${k(full)}`) : meter(ICON.ctx, (u.tokens / full) * 100, 50, 80, `${k(u.tokens)}/${k(full)}`)] : []),
-					...(m?.provider === "openai-codex" ? [...limit(ICON.h5, limits.h5, false), ...limit(ICON.d7, limits.d7, true)] : []),
-				].join("   ");
+					...(u && full > 0 ? [u.tokens === null ? dim(`文脈 ?/${k(full)}`) : meter("文脈", (u.tokens / full) * 100, `${k(u.tokens)}/${k(full)}`)] : []),
+					...(m?.provider === "openai-codex" ? [...limit("5時間", limits.h5, false), ...limit("週", limits.d7, true)] : []),
+				].join(sep);
 			};
-			const low = [10, 5, 0].map(meters).find((s) => visibleWidth(s) <= width) ?? meters(0);
-			const status = [...data.getExtensionStatuses()].sort(([a], [b]) => a.localeCompare(b)).map(([, s]) => s.replace(/\s+/g, " ").trim()).filter(Boolean).join(dim(" · "));
+			const sizes: [number, boolean][] = [[10, true], [5, true], [0, true], [0, false]];
+			const low = sizes.map(meters).find((s) => visibleWidth(s) <= width) ?? meters([0, false]);
+			const status = [...data.getExtensionStatuses()].sort(([a], [b]) => a.localeCompare(b)).map(([, s]) => brief(s, theme)).filter(Boolean).join(sep);
 			const gap = width - visibleWidth(low) - visibleWidth(status);
 			const out = !status ? [top, low] : gap >= 3 ? [top, low + " ".repeat(gap) + status] : [top, low, status];
 			return out.map((l) => truncateToWidth(l, width, dim("…")));

@@ -153,11 +153,13 @@ if (spawnSync("tmux", ["-V"]).status === 0) {
 	const id = "00000000-0000-7000-8000-0123456789ab", live = `${agent}/live/0123456789ab.sock`;
 	const open = async () => { tmux("new-session", "-d", "-s", "pc", "-x", "150", "-y", "50", "-c", cwd, `PASEO_HOME='~/.paseo-x' pi --offline --no-mcp --model openai/mock --session-id ${id} -e ${asker}; :`); return until(() => existsSync(live) && screen()?.includes("mock")); };
 	writeFileSync(mark, 'export default (pi) => { pi.on("message_end", (e, ctx) => ctx.ui.notify("MARK " + e.message.role)); pi.registerCommand("own", { handler: (a, ctx) => ctx.ui.notify("OWN " + a + typeof ctx.navigateTree) }); };\n');
-	writeFileSync(asker, 'export default (pi) => pi.registerCommand("ask", { handler: async (_a, ctx) => ctx.ui.notify("答え=" + (await ctx.ui.confirm("よいか", "本文"))) });\n');
+	writeFileSync(asker, 'export default (pi) => { pi.registerCommand("ask", { handler: async (_a, ctx) => ctx.ui.notify("答え=" + (await ctx.ui.confirm("よいか", "本文"))) }); pi.registerCommand("states", { handler: async (_a, ctx) => ["AM ● a:5 d:0", "AM ● a:7 d:2 ca:1 cd:1", "\x1b[2m●\x1b[22m 🐴 ponytail: ⚡ FULL", "ほかの状態"].forEach((s, i) => ctx.ui.setStatus("z" + i, s)) }); };\n');
 	reply = (t) => ({ text: `返事${JSON.parse(t).filter((m) => m.role === "user").length}` });
 	chk("paseo: 端末の pi が待ち受ける", await open(), screen());
 	await type("端末から一言目"); await until(() => screen().includes("返事1"));
-	chk("footer: モデル・ブランチ・文脈を出し、配色を読める", await until(() => /mock .*\ue0a0 \S+/.test(screen()) && /\uf1c0 .*%.*k\/\d+k/.test(screen())) && !/theme.*(invalid|not found|missing)/i.test(screen()), screen());
+	chk("footer: モデル・ブランチ・文脈を出し、配色を読める", await until(() => /mock .*\ue0a0 \S+/.test(screen()) && /文脈 .*%.*k\/\d+k/.test(screen())) && !/theme.*(invalid|not found|missing)/i.test(screen()), screen());
+	await type("/states");
+	chk("footer: 拡張の状態は、いつもどおりなら出さず、止めた操作は言葉で出す", await until(() => /止めた操作 2 │ ほかの状態/.test(screen())) && !/a:[57]|ponytail/.test(screen()), screen());
 	const file = readdirSync(`${agent}/sessions`, { recursive: true }).map((f) => `${agent}/sessions/${f}`).find((f) => f.includes(id));
 	const p = spawn("pi-paseo", ["--mode", "rpc", "--offline", "--no-mcp", "--session", file, "--extension", mark], { cwd, stdio: ["pipe", "pipe", "inherit"] });
 	const events = [], send = (o) => p.stdin.write(`${JSON.stringify(o)}\n`), all = () => JSON.stringify(events);
