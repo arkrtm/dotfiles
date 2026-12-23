@@ -26,18 +26,18 @@ if [ "${1:-}" = --check ]; then
   clean "$HOME/.local/bin/zsh" -c 'exit 0' && ok "zsh がユーザー領域（~/.local/bin）に入り動く" || ng "zsh が ~/.local/bin に無いか動かない"
   # ssh の対話ログインと同じ条件（PATH は /etc/profile のもの、chsh なし）で bash から zsh に切り替わる
   s="$(echo 'echo "shell=${ZSH_VERSION:+zsh}"' | clean bash -il 2>/dev/null || true)"
-  case "$s" in *shell=zsh*) ok "対話ログインの bash は zsh に切り替わる" ;; *) ng "対話ログインの bash が zsh に切り替わらない（$s）" ;; esac
+  case "$s" in *shell=zsh*) ok "対話ログインの bash は zsh に切り替わる" ;; *) ng "対話ログインの bash が zsh に切り替わらない（${s}）" ;; esac
 
   t="$(zq 'command -v tmux' || true)"
   # new-session は conf が壊れていても 0 を返すので、source-file で conf も確かめる
   under_home "$t" && zq 'tmux -L t new-session -d "sleep 5" && tmux -L t source-file "$HOME/.config/tmux/tmux.conf" && tmux -L t kill-server' &&
-    ok "tmux がユーザー領域に入り、セッションを作れ、tmux.conf が読める（$t）" || ng "tmux がユーザー領域に無いか、動かないか、tmux.conf にエラーがある（${t:-なし}）"
+    ok "tmux がユーザー領域に入り、セッションを作れ、tmux.conf が読める（${t}）" || ng "tmux がユーザー領域に無いか、動かないか、tmux.conf にエラーがある（${t:-なし}）"
 
   # mise と lock: mise は install.sh の MISE_VERSION の版。~/.config/mise/mise.lock はリポジトリの lock の写し（リンクでない）。lock の全項目の版が入っている
   K="$HOME/dotfiles/config/mise/mise.lock"; ML="$HOME/.config/mise/mise.lock"
   mv="$(sed -n 's/^MISE_VERSION=v\([0-9.]*\)$/\1/p' "$HOME/dotfiles/install.sh")"
   v="$(clean "$HOME/.local/bin/mise" --version 2>/dev/null | cut -d ' ' -f 1)"
-  [ -n "$mv" ] && [ "$v" = "$mv" ] && ok "mise は install.sh の MISE_VERSION（$mv。古い mise からの install の後も）" || ng "mise の版: ${v:-なし}（MISE_VERSION: ${mv:-読めない}）"
+  [ -n "$mv" ] && [ "$v" = "$mv" ] && ok "mise は install.sh の MISE_VERSION（${mv}。古い mise からの install の後も）" || ng "mise の版: ${v:-なし}（MISE_VERSION: ${mv:-読めない}）"
   [ -f "$ML" ] && [ ! -L "$ML" ] && cmp -s "$K" "$ML" && ok "ホームの mise.lock はリポジトリの lock の写し（リンクでない）" || ng "ホームの mise.lock がリポジトリの lock の写しでない"
   all="$(awk '/^\[\[tools\./ { n = $0; sub(/^\[\[tools\./, "", n); sub(/\]\]$/, "", n); gsub(/"/, "", n) } /^version = / { v = $3; gsub(/"/, "", v); print n "@" v }' "$K" | sort -u)"
   c=0; n=0
@@ -53,16 +53,16 @@ if [ "${1:-}" = --check ]; then
   [ -n "$ln" ] || ng "lock に node の版が無い"
   n="$(zq 'command -v node' || true)"
   [ "$n" = "$HOME/.local/share/mise/shims/node" ] && ok "非対話 zsh の node は mise の shim" || ng "非対話 zsh の node が mise の shim でない（${n:-なし}）"
-  v="$(nodev zq 'node --version')" && [ "$v" = "v$ln" ] && ok "非対話 zsh の node が動き、指定の無い場所では lock の版（$v）" ||
-    ng "非対話 zsh の node: $(zq 'node --version')（lock は v$ln）"
+  v="$(nodev zq 'node --version')" && [ "$v" = "v$ln" ] && ok "非対話 zsh の node が動き、指定の無い場所では lock の版（${v}）" ||
+    ng "非対話 zsh の node: $(zq 'node --version')（lock は v${ln}）"
   # ssh 経由のコマンドなど、非対話のログイン bash（bash_profile → bashrc）
-  v="$(nodev clean env NO_ZSH=1 bash -lc 'node --version')" && [ "$v" = "v$ln" ] && ok "bash -lc の node も動き、lock の版（$v）" ||
+  v="$(nodev clean env NO_ZSH=1 bash -lc 'node --version')" && [ "$v" = "v$ln" ] && ok "bash -lc の node も動き、lock の版（${v}）" ||
     ng "bash -lc の node: $(clean env NO_ZSH=1 bash -lc 'node --version' 2>&1)"
   # .node-version・.nvmrc の版（先に入れておく。入っていなければ shim が最初の呼び出しで入れ、その出力が混ざる）
   zq 'mise install --yes node@22' >/dev/null || ng "node@22 を入れられない"
   mkdir -p "$HOME/nv" "$HOME/nr"; echo 22 > "$HOME/nv/.node-version"; echo v22 > "$HOME/nr/.nvmrc"
-  v="$(cd "$HOME/nv" && nodev zq 'node --version')" && [ "${v%%.*}" = v22 ] && ok ".node-version の場所の非対話 zsh は v22（$v）" || ng ".node-version の場所の非対話 zsh: $(cd "$HOME/nv" && zq 'node --version')"
-  v="$(cd "$HOME/nr" && nodev zq 'node --version')" && [ "${v%%.*}" = v22 ] && ok ".nvmrc の場所の非対話 zsh は v22（$v）" || ng ".nvmrc の場所の非対話 zsh: $(cd "$HOME/nr" && zq 'node --version')"
+  v="$(cd "$HOME/nv" && nodev zq 'node --version')" && [ "${v%%.*}" = v22 ] && ok ".node-version の場所の非対話 zsh は v22（${v}）" || ng ".node-version の場所の非対話 zsh: $(cd "$HOME/nv" && zq 'node --version')"
+  v="$(cd "$HOME/nr" && nodev zq 'node --version')" && [ "${v%%.*}" = v22 ] && ok ".nvmrc の場所の非対話 zsh は v22（${v}）" || ng ".nvmrc の場所の非対話 zsh: $(cd "$HOME/nr" && zq 'node --version')"
   v="$(cd "$HOME/nv" && nodev clean env NO_ZSH=1 bash -lc 'node --version')" && [ "${v%%.*}" = v22 ] && ok ".node-version の場所の bash -lc は v22" || ng ".node-version の場所の bash -lc"
   m="$(cd "$HOME/nv" && zq 'npm version --json' || true)"
   case "$m" in *'"node": "22.'*) ok "npm も .node-version の版の node で動く" ;; *) ng "npm の node: $m" ;; esac
@@ -80,7 +80,7 @@ if [ "${1:-}" = --check ]; then
   i="$(zi 'echo mise=${MISE_SHELL:+ok}')"
   [ "$i" = "mise=ok" ] && ok "対話 zsh で zshrc がエラーなく読まれ、mise activate が効く" || ng "対話 zsh の zshrc: $i"
   i="$(cd "$HOME/nv" && zi 'node --version')"
-  case "$i" in '' | *[!v0-9.]*) ng "対話 zsh の node: $i" ;; v22.[0-9]*.[0-9]*) ok "対話 zsh も .node-version の版（$i）" ;; *) ng "対話 zsh の node: $i" ;; esac
+  case "$i" in '' | *[!v0-9.]*) ng "対話 zsh の node: $i" ;; v22.[0-9]*.[0-9]*) ok "対話 zsh も .node-version の版（${i}）" ;; *) ng "対話 zsh の node: $i" ;; esac
   # zsh の補完: install.sh が書き出した補完を、対話 zsh の compinit が読む
   c="$(clean script -qec "$HOME/.local/bin/zsh -ic 'print -r -- \${_comps[gh]}/\${_comps[mise]}/\${_comps[uv]}/\${_comps[uvx]}/\${_comps[rg]}/\${_comps[fd]}'" /dev/null 2>&1 | tr -d '\r' | sed "s/$(printf '\033')\[[?0-9;]*[a-zA-Z]//g" || true)"
   [ "$c" = "_gh/_mise/_uv/_uvx/_rg/_fd" ] && ok "対話 zsh に gh・mise・uv・uvx・rg・fd の補完がある" || ng "zsh の補完: $c"
@@ -100,7 +100,7 @@ if [ "${1:-}" = --check ]; then
   # Codex: 公式のインストーラーで ~/.local/bin に入り、起動ファイルに PATH を書き足さない。config.toml はテンプレートと既存の結合で、
   # テンプレートに無い表は値ごと残る。ponytail が入り、tinymemory の hook がある
   cv="$(clean "$HOME/.local/bin/codex" --version 2>&1 || true)"
-  case "$cv" in codex-cli*) ok "codex が ~/.local/bin に入り動く（$cv）" ;; *) ng "codex が動かない: $cv" ;; esac
+  case "$cv" in codex-cli*) ok "codex が ~/.local/bin に入り動く（${cv}）" ;; *) ng "codex が動かない: $cv" ;; esac
   grep -l 'Codex installer' "$HOME"/dotfiles/shell/* "$HOME/.profile" "$HOME/.bashrc" "$HOME/.zshrc" 2>/dev/null | grep . && ng "Codex のインストーラーが起動ファイルに書き足した" || ok "Codex のインストーラーは起動ファイルを変えない"
   CT="$HOME/.codex/config.toml"
   if ! grep -q '@HOME@' "$CT" && grep -qxF "writable_roots = [\"$HOME/.tinymemory\"]" "$CT" && grep -qx 'model_reasoning_effort = "xhigh"' "$CT" && grep -qx 'model = "gpt-6.2-sol"' "$CT" \
@@ -153,7 +153,7 @@ if [ "${1:-}" = --in-container ]; then
   printf '#!/bin/sh\ncase " $* " in *" --verbatim "*) exit 129 ;; esac\nexec /usr/bin/git.real "$@"\n' > /usr/bin/git; chmod 755 /usr/bin/git
   su - u -c "sh ~/dotfiles/install.sh" >/tmp/install.log 2>&1 || { tail -40 /tmp/install.log; echo "FAIL install.sh（古い git）が失敗した"; exit 1; }
   su - u -c 'PATH="$HOME/.local/bin:$PATH"; git patch-id --verbatim </dev/null && [ "$(git config test.system)" = yes ] && [ "$(git config http.sslCAInfo)" = /etc/ssl/certs/ca-certificates.crt ] &&
-    git ls-remote -q https://github.com/arkrtm/dotfiles HEAD >/dev/null && [ ! -e ~/.local/bin/openssl ] && [ ! -e ~/.local/share/mise/shims/openssl ]' ||
+    git ls-remote -q https://github.com/arkrtm/dotfiles HEAD >/dev/null && [ ! -e ~/.local/bin/openssl ] && [ ! -e ~/.local/share/mise/shims/openssl ] && [ ! -e ~/.local/share/mise/shims/git ]' ||
     { echo "FAIL 古い git の端末に入れた git"; exit 1; }
   cmp -s /src/config/git/mise/mise.lock /home/u/dotfiles/config/git/mise/mise.lock || { echo "FAIL 古い git の端末で、git の lock が書き換わった"; exit 1; }
   mv /usr/bin/git.real /usr/bin/git
