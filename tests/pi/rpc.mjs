@@ -149,7 +149,7 @@ if (spawnSync("tmux", ["-V"]).status === 0) {
 	const screen = () => tmux("capture-pane", "-p", "-S", "-300", "-t", "pc");
 	const type = async (t) => { tmux("send-keys", "-t", "pc", "-l", t); await sleep(300); tmux("send-keys", "-t", "pc", "Enter"); };
 	const id = "00000000-0000-7000-8000-0123456789ab", live = `${agent}/live/0123456789ab.sock`;
-	const open = async () => { tmux("new-session", "-d", "-s", "pc", "-x", "150", "-y", "50", "-c", cwd, `pi --offline --no-mcp --model openai/mock --session-id ${id} -e ${asker}`); return until(() => existsSync(live) && screen()?.includes("mock")); };
+	const open = async () => { tmux("new-session", "-d", "-s", "pc", "-x", "150", "-y", "50", "-c", cwd, `pi --offline --no-mcp --model openai/mock --session-id ${id} -e ${asker}; :`); return until(() => existsSync(live) && screen()?.includes("mock")); };
 	writeFileSync(mark, 'export default (pi) => { pi.on("message_end", (e, ctx) => ctx.ui.notify("MARK " + e.message.role)); pi.registerCommand("own", { handler: (a, ctx) => ctx.ui.notify("OWN " + a + typeof ctx.navigateTree) }); };\n');
 	writeFileSync(asker, 'export default (pi) => pi.registerCommand("ask", { handler: async (_a, ctx) => ctx.ui.notify("答え=" + (await ctx.ui.confirm("よいか", "本文"))) });\n');
 	reply = (t) => ({ text: `返事${JSON.parse(t).filter((m) => m.role === "user").length}` });
@@ -188,18 +188,29 @@ if (spawnSync("tmux", ["-V"]).status === 0) {
 	chk("paseo: 会話は 1 本のまま", parents.length >= 10 && new Set(parents).size === parents.length, String(parents));
 	p.stdin.end(); await until(() => p.exitCode !== null);
 	chk("paseo: アプリが離れても、端末の pi は動き続ける", tmux("list-sessions")?.includes("pc"), "");
+	// 初回の設定は、ほかの提供元の API キーを残す
+	const paseo = `${home}/.paseo/config.json`, env = { OTHER_API_KEY: "sk-keep" };
+	mkdirSync(`${home}/.paseo`, { recursive: true });
+	writeFileSync(paseo, JSON.stringify({ agents: { providers: { other: { env } } } }));
+	writeFileSync(`${home}/bin/paseo`, `#!/bin/sh\necho "$*" >> ${home}/paseo-calls\n`, { mode: 0o755 });
+	await type("/paseo"); await until(() => screen().includes("アプリに出した"));
+	const set = JSON.parse(readFileSync(paseo, "utf8")).agents.providers, calls = readFileSync(`${home}/paseo-calls`, "utf8");
+	chk("paseo: /paseo は、ほかの提供元のキーを残して設定し、会話を出す", set.other.env.OTHER_API_KEY === "sk-keep" && set.pi.command[0].endsWith("/pi-paseo") && /^daemon start\nreload\nimport .*\.jsonl\n$/.test(calls), `${JSON.stringify(set)} ${calls}`);
 	tmux("kill-session", "-t", "pc"); await until(() => !existsSync(live));
 
-	// 作業の途中で端末を閉じたら、アプリにも終わりを伝える
+	// 作業の途中で端末の pi が落ちたら（自分では何も伝えられない）、pi-paseo がアプリに終わりを伝える
 	await open();
 	const q = spawn("pi-paseo", ["--mode", "rpc", "--offline", "--no-mcp", "--session", file], { cwd, stdio: ["pipe", "pipe", "inherit"] }), seen = [];
 	lines(q.stdout, (l) => seen.push(JSON.parse(l)));
 	reply = (t) => (JSON.parse(t).at(-1).role === "tool" ? { text: "おわり" } : { tools: [["bash", { command: "sleep 30" }]] });
 	q.stdin.write('{"id":"w","type":"prompt","message":"長い作業"}\n'); await until(() => seen.some((e) => e.type === "tool_execution_start"));
-	q.stdin.write('{"id":"a","type":"compact"}\n'); await sleep(300);
-	tmux("kill-session", "-t", "pc");
+	// tmux は自分の子が止まると再開させるので、間に sh を挟んである（open の「; :」）
+	const pc = Number(spawnSync("pgrep", ["-P", tmux("list-panes", "-t", "pc", "-F", "#{pane_pid}").trim()], { encoding: "utf8" }).stdout);
+	process.kill(pc, "SIGSTOP"); q.stdin.write('{"id":"a","type":"compact"}\n'); await sleep(300); // 返事ができないまま落とす
+	const early = seen.some((e) => e.type === "agent_settled" || e.id === "a");
+	process.kill(pc, "SIGKILL");
 	const done = await until(() => seen.some((e) => e.type === "agent_settled")), ends = seen.filter((e) => e.type === "tool_execution_end");
-	chk("paseo: 作業中に端末を閉じると、アプリの作業も終わる", done && ends.length === 1 && ends[0].isError && seen.some((e) => e.id === "a"), JSON.stringify(seen).slice(-1500));
+	chk("paseo: 作業中に端末の pi が落ちると、アプリの作業も終わる", !early && done && ends.length === 1 && ends[0].isError && seen.some((e) => e.id === "a" && !e.success), JSON.stringify(seen).slice(-1500));
 	chk("paseo: 始まりと終わりは 1 回ずつ伝わる", ["agent_start", "agent_settled"].every((t) => seen.filter((e) => e.type === t).length === 1), JSON.stringify(seen.map((e) => e.type)));
 	q.kill(); tmux("kill-server");
 } else console.log("省いた paseo の検査（tmux が無い）");

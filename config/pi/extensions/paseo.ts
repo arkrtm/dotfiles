@@ -11,7 +11,7 @@
  * - ソケットは本人だけが開ける場所に置く。本人の権限で動くものは tmux でも pi に入力できるので、危険は増えない
  */
 import { randomUUID } from "node:crypto";
-import { chmodSync, mkdirSync, rmSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { connect, createServer, type Server, type Socket } from "node:net";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -205,6 +205,7 @@ export default function paseo(pi: ExtensionAPI) {
 				if (c.type === "attach") {
 					// 拡張が読めなくても、つなぐ。つながないと、Paseo が別の pi で同じ会話を始める
 					await load(client, c.extensions ?? []).catch((e) => now.ui.notify(`Paseo の拡張を読めない（アプリの巻き戻しなどが使えない）: ${e}`, "warning"));
+					if (socket.destroyed) return; // 読んでいる間に切れた
 					client.send({ type: "attached" });
 					// 作業の途中なら、今の状態から伝える
 					if (!now.isIdle()) for (const type of ["agent_start", "turn_start"]) client.event({ type });
@@ -295,17 +296,20 @@ export default function paseo(pi: ExtensionAPI) {
 				if (r.code !== 0) throw new Error((r.stderr || r.stdout).trim() || "paseo が無い（入れ方は config/pi/README.md）");
 				return r.stdout;
 			};
-			const config = async (key: string) => JSON.parse(await run("daemon", "config", "get", key)).value;
 			try {
 				await run("daemon", "start"); // 動いていれば何もしない
-				const providers = (await config("agents.providers")) ?? {};
+				// paseo daemon config は API キーを [redacted] と伏せて返す。それを書き戻すとキーが消えるので、ファイルを直接読み書きする
+				const saved = join(process.env.PASEO_HOME || join(homedir(), ".paseo"), "config.json"), config = JSON.parse(readFileSync(saved, "utf8"));
+				config.agents ??= {};
+				const providers = (config.agents.providers ??= {});
 				if (!providers.pi?.command) { // Paseo が pi の代わりに、端末の pi につなぐ pi-paseo を起動するようにする
-					const command = [join(homedir(), ".local/bin/pi-paseo")];
-					await run("daemon", "config", "set", "agents.providers", JSON.stringify({ ...providers, pi: { ...providers.pi, command } }));
+					providers.pi = { ...providers.pi, command: [join(homedir(), ".local/bin/pi-paseo")] };
+					writeFileSync(`${saved}.pi`, `${JSON.stringify(config, null, 2)}\n`, { mode: 0o600 });
+					renameSync(`${saved}.pi`, saved);
 					await run("reload");
 				}
 				await run("import", "--provider", "pi", "--cwd", now.cwd, file).catch((e) => { if (!/already imported/.test(e.message)) throw e; });
-				const first = (await config("daemon.relay.enabled")) ? "" : "。スマホをまだ登録していなければ、別の端末で paseo daemon pair --relay を実行する";
+				const first = config.daemon?.relay?.enabled ? "" : "。スマホをまだ登録していなければ、別の端末で paseo daemon pair --relay を実行する";
 				now.ui.notify(`Paseo のアプリに出した。どちらからでも続けられる${first}`, "info");
 			} catch (e) {
 				now.ui.notify(`Paseo に出せない（1 度もやり取りしていない会話は出せない）: ${e instanceof Error ? e.message : e}`, "warning");
