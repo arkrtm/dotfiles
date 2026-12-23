@@ -56,7 +56,7 @@ if command -v pi >/dev/null 2>&1 && command -v node >/dev/null 2>&1; then
   H="$T/h"; A="$H/.pi/agent"; mkdir -p "$A/extensions" "$H/bin" "$H/repo"
   ln -s "$P"/extensions/*.ts "$A/extensions/"; ln -s "$P/agents" "$A/agents"
   jq '.packages = [] | del(.enabledModels)' "$P/settings.json" > "$A/settings.json" # パッケージの取得はしない（ネットワーク無し）
-  ln -s "$ROOT/bin/integrate-hook" "$ROOT/bin/integrate" "$ROOT/bin/japanese-check" "$H/bin/"
+  ln -s "$ROOT/bin/integrate-hook" "$ROOT/bin/integrate" "$ROOT/bin/japanese-check" "$ROOT/bin/pi-paseo" "$H/bin/"
   printf '#!/bin/sh\necho "a.py:1:1: F401 unused"; exit 1\n' > "$H/bin/ruff"; chmod +x "$H/bin/ruff"
   # PACKAGES=1: 本物の package（npm と GitHub から取る）も入れて、一緒に動くことと auto mode の判定を見る。CI が使う
   if [ -n "${PACKAGES:-}" ]; then

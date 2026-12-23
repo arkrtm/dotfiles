@@ -11,6 +11,8 @@
 
 エージェントが使う: `codex-review`（レビュー）、`integrate`（統合はこれだけ）、`handoff`（引き継ぎ）、`notify`（止まった理由を `~/.local/state/agent-notify.log` に残す）。
 
+Paseo が使う: `pi-paseo`（端末で開いている pi を、アプリからも操作する）。
+
 Claude Code のフック: `agent-status`・`agent-pane`・`context-nudge`・`japanese-check`（pi も使う）・`claude-env`・`integrate-hook`。
 
 ## integrate setup

@@ -1,0 +1,81 @@
+#!/usr/bin/env node
+// Paseo が pi の代わりに起動する（設定は config/pi/README.md の「モバイル」）。同じ会話を 2 つの pi が同時に書かないようにする:
+// - 端末の pi がその会話を開いていれば、そこへつなぐ（相手は config/pi/extensions/paseo.ts）
+// - 開いていなければ、pi を起動する。端末で開き直されたら、その pi は譲って終わるので、端末の方へつなぎ直す
+// つなぎ先が無い間は、端末で開かれるのを 1 秒ごとに見る。Paseo から何か頼まれたら、pi を起動する
+const { spawn } = require("node:child_process");
+const { closeSync, existsSync, openSync, readSync } = require("node:fs");
+const { connect } = require("node:net");
+const { join } = require("node:path");
+const { createInterface } = require("node:readline");
+
+let args = process.argv.slice(2);
+const values = (name) => args.flatMap((a, i) => (a === name && args[i + 1] ? [args[i + 1]] : []));
+if (values("--mode")[0] !== "rpc" || args.includes("--no-session")) process.execve("/usr/bin/env", ["env", "pi", ...args], process.env);
+
+const extensions = values("--extension"), live = join(process.env.PI_CODING_AGENT_DIR || join(process.env.HOME, ".pi/agent"), "live");
+let id = values("--session")[0] && sessionId(values("--session")[0]);
+let send; // つなぎ先に 1 行送る。無ければ undefined
+let child, socket, busy = false;
+const waiting = []; // つなぎ先が決まるまでの行
+
+function sessionId(file) {
+	try {
+		const fd = openSync(file, "r"), head = Buffer.alloc(4096), n = readSync(fd, head);
+		closeSync(fd);
+		return /"id":"([\w-]+)"/.exec(head.toString("utf8", 0, n).split("\n")[0])?.[1];
+	} catch {}
+}
+
+const attach = () => new Promise((done) => {
+	const path = id && join(live, `${id.slice(-12)}.sock`);
+	if (!path || !existsSync(path)) return done(false);
+	const s = connect(path, () => s.write(`${JSON.stringify({ type: "attach", extensions })}\n`));
+	s.on("error", () => {}).on("close", () => { if (socket === s) socket = send = undefined; done(false); });
+	createInterface({ input: s }).on("line", (line) => {
+		if (socket === s) return void process.stdout.write(`${line}\n`);
+		socket = s; // 最初の行は {"type":"attached"}
+		send = (l) => s.write(`${l}\n`);
+		done(true);
+	});
+});
+
+function start() {
+	const p = (child = spawn("pi", args, { stdio: ["pipe", "pipe", "inherit"] }));
+	send = (l) => p.stdin.write(`${l}\n`);
+	p.stdin.on("error", () => {});
+	p.on("error", (e) => { console.error(e.message); process.exit(127); });
+	p.on("close", (code, signal) => {
+		if (code !== 0) process.exit(signal ? 1 : code); // 落ちたことは Paseo に伝える
+		child = send = undefined; // 端末の pi に譲った
+	});
+	createInterface({ input: p.stdout }).on("line", (line) => {
+		process.stdout.write(`${line}\n`);
+		if (!line.includes('"command":"get_state"')) return;
+		const { sessionId, sessionFile } = JSON.parse(line).data ?? {};
+		if (!sessionFile) return;
+		id = sessionId;
+		// 起動し直すときは、同じ会話を、そのとき会話に残っているモデルで続ける
+		args = args.filter((a, i) => !["--session", "--model", "--thinking"].some((n) => a === n || args[i - 1] === n)).concat("--session", sessionFile);
+	});
+}
+
+async function link(orStart) {
+	if (send || busy) return;
+	busy = true;
+	if (!(await attach()) && orStart) start();
+	busy = false;
+	if (send) for (const l of waiting.splice(0)) send(l);
+	else if (waiting.length) link(true);
+}
+
+const stop = () => { socket?.destroy(); child?.kill(); process.exit(0); };
+createInterface({ input: process.stdin }).on("line", (l) => {
+	if (send) return void send(l);
+	waiting.push(l);
+	link(true);
+}).on("close", stop);
+for (const s of ["SIGTERM", "SIGINT", "SIGHUP"]) process.on(s, stop);
+process.stdout.on("error", stop);
+link(true);
+setInterval(link, 1000, false);
