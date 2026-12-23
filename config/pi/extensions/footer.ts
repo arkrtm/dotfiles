@@ -1,5 +1,5 @@
 /**
- * footer: 画面の下の 2 行。何の数字かを言葉で書き、いつもどおりのことは出さない。
+ * footer: 画面の下の 2 行。何の数字かをアイコンと短い英語で書き、いつもどおりのことは出さない。
  *
  * 1 行目: モデルと thinking │ 場所 │ ブランチと、まだコミットしていない行数 │ セッションの名前
  * 2 行目: 使った割合。文脈（100% で pi が要約する）│ ChatGPT の枠の 5 時間・週と、枠が戻る時刻。右端に、ほかの拡張の状態
@@ -15,7 +15,7 @@ import { type ExtensionAPI, type ExtensionContext, getAgentDir, type Theme } fro
 import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 
 const USAGE = "https://chatgpt.com/backend-api/wham/usage";
-const ICON = { model: "\uec81", dir: "\uf07b", branch: "\ue0a0" }; // Nerd Fonts 3.5.0 以降
+const ICON = { model: "\uec81", dir: "\uf07b", branch: "\ue0a0", ctx: "\uf1c0", h5: "\uf017", d7: "\uf073", reset: "\uf021" }; // Nerd Fonts 3.5.0 以降
 
 type Limit = { used: number; reset: number };
 
@@ -23,9 +23,9 @@ type Limit = { used: number; reset: number };
 function brief(raw: string, theme: Theme): string {
 	const line = raw.replace(/\s+/g, " ").trim(), text = line.replace(/\x1b\[[0-9;]*m/g, "");
 	const am = /^AM ([●○]) a:\d+ d:(\d+)/.exec(text); // pi-automode: 有効か、許可した数、止めた数
-	if (am) return am[1] === "○" ? theme.fg("error", "安全確認オフ") : am[2] === "0" ? "" : theme.fg("warning", `止めた操作 ${am[2]}`);
+	if (am) return am[1] === "○" ? theme.fg("error", "🚨 auto mode off") : am[2] === "0" ? "" : theme.fg("warning", `⛔ ${am[2]} blocked`);
 	const pony = /ponytail: \S+ (\w+)$/.exec(text);
-	if (pony) return pony[1] === "FULL" ? "" : theme.fg("muted", `ponytail ${pony[1].toLowerCase()}`);
+	if (pony) return pony[1] === "FULL" ? "" : theme.fg("muted", `🐴 ${pony[1].toLowerCase()}`);
 	return line;
 }
 
@@ -84,7 +84,7 @@ export default function footer(pi: ExtensionAPI) {
 			const branch = data.getGitBranch(), name = pi.getSessionName();
 			const cwd = ctx.cwd === home || ctx.cwd.startsWith(`${home}/`) ? `~${ctx.cwd.slice(home.length)}` : ctx.cwd;
 			const top = [
-				`${theme.fg("text", `${ICON.model} ${m?.id ?? "モデルなし"}`)}${m?.reasoning ? ` ${dim(ctx.thinkingLevel)}` : ""}`,
+				`${theme.fg("text", `${ICON.model} ${m?.id ?? "no model"}`)}${m?.reasoning ? ` ${dim(ctx.thinkingLevel)}` : ""}`,
 				theme.fg("accent", `${ICON.dir} ${cwd}`),
 				...(branch ? [`${theme.fg("customMessageLabel", `${ICON.branch} ${branch}`)}${changed ? ` ${dim(changed)}` : ""}`] : []),
 				...(name ? [dim(name)] : []),
@@ -101,14 +101,14 @@ export default function footer(pi: ExtensionAPI) {
 				const limit = (label: string, l: Limit | undefined, day: boolean) => {
 					if (!l || l.reset < Date.now()) return [];
 					const d = new Date(l.reset), at = `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
-					return [meter(label, l.used, `${day ? `${d.getMonth() + 1}/${d.getDate()} ` : ""}${at} に戻る`)];
+					return [meter(label, l.used, `${ICON.reset} ${day ? `${d.getMonth() + 1}/${d.getDate()} ` : ""}${at}`)];
 				};
 				const u = ctx.getContextUsage();
 				const full = (u?.contextWindow ?? 0) - (compaction.modelOverrides?.[`${m?.provider}/${m?.id}`]?.reserveTokens ?? compaction.reserveTokens ?? 16_384);
 				const k = (n: number) => `${Math.round(n / 1000)}k`;
 				return [
-					...(u && full > 0 ? [u.tokens === null ? dim(`文脈 ?/${k(full)}`) : meter("文脈", (u.tokens / full) * 100, `${k(u.tokens)}/${k(full)}`)] : []),
-					...(m?.provider === "openai-codex" ? [...limit("5時間", limits.h5, false), ...limit("週", limits.d7, true)] : []),
+					...(u && full > 0 ? [u.tokens === null ? dim(`${ICON.ctx} ctx ?/${k(full)}`) : meter(`${ICON.ctx} ctx`, (u.tokens / full) * 100, `${k(u.tokens)}/${k(full)}`)] : []),
+					...(m?.provider === "openai-codex" ? [...limit(`${ICON.h5} 5h`, limits.h5, false), ...limit(`${ICON.d7} week`, limits.d7, true)] : []),
 				].join(sep);
 			};
 			const sizes: [number, boolean][] = [[10, true], [5, true], [0, true], [0, false]];
