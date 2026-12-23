@@ -41,7 +41,6 @@ done
 T=""; trap 'trap "" HUP INT TERM; rm -rf ${T:+"$T"}' EXIT
 trap 'exit 1' HUP INT TERM
 T="$(trap '' HUP INT TERM; mktemp -d)"
-[ -z "$win" ] || T="$(cygpath -u "$(cygpath -wl "$T")")" # 短い名前（RUNNER~1）だと、pi がホームを別の場所と見なす
 export TMPDIR="$T" # npm で入れた pi は、一時ディレクトリの直下にキャッシュを残す
 
 for f in settings mcp subagents automode web-search; do chk "$f.json は JSON として読める" jq -e . "$P/$f.json" >/dev/null; done

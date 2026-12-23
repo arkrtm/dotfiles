@@ -24,7 +24,7 @@ const server = createServer((req, res) => {
 await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
 writeFileSync(join(agent, "models.json"), JSON.stringify({ providers: { openai: { baseUrl: `http://127.0.0.1:${server.address().port}/v1`, apiKey: "x", api: "openai-completions", models: [{ id: "mock", contextWindow: 100000, maxTokens: 1000 }] } } }));
 
-const id = "00000000-0000-7000-8000-0123456789cd", flags = ["--offline", "--no-mcp"];
+const id = "00000000-0000-7000-8000-0123456789cd", flags = ["--offline", "--no-mcp", "--approve"]; // Windows の一時ディレクトリは本物のホームの下にあり、親の .agents/skills で信頼の確認が出る
 function open() {
 	const t = { out: "", closed: false };
 	const p = pty.spawn(win ? "pi.exe" : "pi", [...flags, "--model", "openai/mock", "--session-id", id], { cwd, cols: 150, rows: 50, env: { ...process.env, PASEO_HOME: "~/.paseo-pty" } });
