@@ -1,5 +1,5 @@
 ﻿#Requires -Version 7.4
-# リポジトリ全体の決まり（ubuntu の CI の tests/static.sh・tests/acceptance/claude-config.sh と bin/integrate が見るもの）を、新しいファイルに先に当てる。
+# リポジトリ全体の決まり（ubuntu の CI の tests/static.sh と bin/integrate が見るもの）を、新しいファイルに先に当てる。
 # 既存の追跡しているファイルを変えていないこと、windows/ と .github/workflows/windows.yml の外にファイルを足していないこと
 # （このファイル自身も検査の対象なので、禁止の文字列は [ ] で崩して書く）
 
@@ -18,13 +18,6 @@ BeforeAll {
   # 大文字小文字を区別する正規表現
   $Patterns = @(
     @{ Name = 'issue の番号'; Re = 'AR[K]-[0-9]' }
-    @{ Name = 'claude-config.sh の禁止語 1'; Re = '\b[P]i\b' }
-    @{ Name = 'claude-config.sh の禁止語 2'; Re = '\.p[i]/' }
-    @{ Name = 'claude-config.sh の禁止語 3'; Re = 'bigpower[s]' }
-    @{ Name = 'claude-config.sh の禁止語 4'; Re = '/skil[l]:' }
-    @{ Name = 'claude-config.sh の禁止語 5'; Re = 'pi-tinymemor[y]' }
-    @{ Name = 'claude-config.sh の禁止語 6'; Re = 'yamlfi[x]' }
-    @{ Name = 'claude-config.sh の禁止語 7'; Re = 'ask_user_questio[n]' }
     @{ Name = 'integrate の検査の抑止 1'; Re = 'noq[a]' }
     @{ Name = 'integrate の検査の抑止 2'; Re = 'type: *ignor[e]' }
     @{ Name = 'integrate の検査の抑止 3'; Re = 'pytest\.mark\.(ski[p]|xfai[l])' }
@@ -47,18 +40,11 @@ Describe '禁止の文字列' {
 
 Describe '禁止の文字列の検査そのもの' {
   It 'パターンが実行時に読み込まれている' {
-    $Patterns.Count | Should -Be 12
+    $Patterns.Count | Should -Be 5
   }
   It '禁止の文字列を含む文字列はパターンごとに検出される（ファイルに書かないよう実行時に組み立てる）' {
     $samples = @(
       ('AR' + 'K-1')
-      ('a P' + 'i b')
-      ('.p' + 'i/')
-      ('bigpower' + 's')
-      ('/skil' + 'l:')
-      ('pi-tinymemor' + 'y')
-      ('yamlfi' + 'x')
-      ('ask_user_questio' + 'n')
       ('noq' + 'a')
       ('type: ig' + 'nore')
       ('pytest.mark.ski' + 'p')

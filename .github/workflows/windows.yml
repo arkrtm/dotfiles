@@ -30,11 +30,13 @@ jobs:
           $v = [regex]::Match((Get-Content -Raw windows/install.ps1), "MiseVersion = '([^']+)'").Groups[1].Value
           Invoke-WebRequest "https://github.com/jdx/mise/releases/download/$v/mise-$v-windows-x64.zip" -OutFile "$env:RUNNER_TEMP/mise.zip"
           Expand-Archive "$env:RUNNER_TEMP/mise.zip" "$env:RUNNER_TEMP/mise"
-          $mise = (Get-ChildItem "$env:RUNNER_TEMP/mise" -Recurse -Filter mise.exe)[0].FullName
-          Split-Path $mise | Out-File -Append $env:GITHUB_PATH
-          "$env:LOCALAPPDATA\mise\shims" | Out-File -Append $env:GITHUB_PATH
+          $mise = "$HOME\.local\bin\mise.exe"
+          Copy-Item (Get-ChildItem "$env:RUNNER_TEMP/mise" -Recurse -Filter mise*.exe).FullName (Split-Path $mise)
+          $path = "$HOME\.local\bin", "$env:LOCALAPPDATA\mise\shims"
+          $path | Out-File -Append $env:GITHUB_PATH
+          $env:Path = ($path -join ';') + ";$env:Path"
           Install-MiseTools -Mise $mise -Dotfiles $PWD -HomeDir $HOME
-          & "$env:LOCALAPPDATA\mise\shims\pi.exe" --version
+          pi --version
           if ($LASTEXITCODE) { exit 1 }
         env:
           GITHUB_TOKEN: ${{ github.token }}

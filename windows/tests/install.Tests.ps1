@@ -205,10 +205,14 @@ Describe 'install.ps1 -LinksOnly（リンクを置けないとき）' {
 
 Describe 'worktree からの実行' {
   BeforeAll {
-    # .git がファイルの偽のチェックアウトに install.ps1 と、それが読み込む install-lib.ps1・gitbash-lib.ps1 だけを写す
+    # .git がファイルの偽のチェックアウトに install.ps1 と、それが読み込む install-lib.ps1・gitbash-lib.ps1・pi の設定だけを写す
     $Wt = Join-Path $Tmp 'wt'
     $null = New-Item -ItemType Directory -Path (Join-Path $Wt 'windows') -Force
     Copy-Item -LiteralPath $Install, (Join-Path $Root 'windows\install-lib.ps1'), (Join-Path $Root 'windows\gitbash-lib.ps1') -Destination (Join-Path $Wt 'windows')
+    foreach ($d in 'config\pi', 'windows\pi') {
+      $null = New-Item -ItemType Directory -Path (Join-Path $Wt $d) -Force
+      Copy-Item -LiteralPath (Join-Path $Root "$d\settings.json") -Destination (Join-Path $Wt $d)
+    }
     [IO.File]::WriteAllText((Join-Path $Wt '.git'), "gitdir: $Tmp\main\.git\worktrees\wt`n")
     $WtScript = Join-Path $Wt 'windows\install.ps1'
   }
