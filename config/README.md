@@ -24,4 +24,4 @@
 
 ## tmux と herdr
 
-キーは同じ（prefix は `C-g`）。普段は herdr、herdr が無い場所や使えない場所では tmux。自動の handoff と Neovim からの送信はどちらでも動く。
+キーは同じ（prefix は `C-g`）。違うのは設定の再読込だけで、tmux は `r`、herdr は `R`（herdr の `r` はサイズ変更）。普段は herdr、herdr が無い場所や使えない場所では tmux。自動の handoff と Neovim からの送信はどちらでも動く。
