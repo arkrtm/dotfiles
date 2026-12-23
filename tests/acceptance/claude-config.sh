@@ -132,7 +132,7 @@ rule "グローバル指示: 既存の振る舞いの退行は入力が珍しく
 rule "グローバル指示: 計画のレビューは 1 回だけ" "$C" 'codex-review plan <計画書>' '1 回だけ' 'やり直さない'
 rule "グローバル指示: ブランチのレビューは PASS まで、2 回目からは前回の指摘と差分" "$C" '`codex-review branch`' 'origin/<integrate setup の base>' 'VERDICT: PASS' '前回の「直す」が直ったか' 'その後の修正の差分だけ'
 rule "グローバル指示: 「参考」は issue の本文に" "$C" '「参考」の指摘は直さず' 'issue の本文に書く'
-rule "グローバル指示: rebase や取り込みで比較元が変わったらレビューは全体" "$C" '`codex-review branch`' 'rebase や取り込み（merge）' '全体を見直す'
+rule "グローバル指示: rebase や取り込みだけなら PASS を引き継ぎ、取り込みと修正が重なればレビューは全体" "$C" '`codex-review branch`' 'rebase や取り込み（merge）だけで差分の中身が前回の PASS と同じなら' '全体を見直す'
 rule "グローバル指示: 2 往復で通らなければ notify（ブランチのレビュー）" "$C" '`codex-review branch`' '2 往復で PASS にならなければ' 'notify'
 # モデルの割り当て
 rule "グローバル指示: 設計・計画のモデル" "$C" '| 設計・計画 |' '`opus`・`xhigh`'

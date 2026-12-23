@@ -25,7 +25,7 @@ flowchart LR
 | 5 | 計画のレビュー | `codex-review plan` を 1 回。「直す」を計画書に反映する | Codex | gpt-6.1-sol・xhigh | — |
 | 6 | 実装 | 計画のタスクごとに TDD でコミットする | サブエージェント（impl） | sonnet・high | — |
 | 7 | 検証 | 受け入れ条件を実際に動かして確かめる | 実装と別のサブエージェント（verify） | opus・high | — |
-| 8 | ブランチのレビュー | `codex-review branch` が PASS になるまで直す（2 往復まで） | Codex | gpt-6.1-sol・xhigh | 2 往復で PASS しなければ進め方を決める |
+| 8 | ブランチのレビュー | `codex-review branch` が PASS になるまで直す（2 往復まで） | Codex | gpt-6.1-sol・xhigh（再レビューは high） | 2 往復で PASS しなければ進め方を決める |
 | 9 | 統合の前の記録 | `/wrap-up` で、分かったこと・決めたことを Linear などに振り分ける | メイン | Opus 5.5 high | — |
 | 10 | 統合 | `integrate` が関門を確かめて push する（チームの GitHub では PR を作る） | メイン（`integrate`） | — | チームの GitHub なら、PR をレビューしてマージする |
 | 11 | 統合の後 | `/wrap-up` をもう一度。Done にし、worktree と記憶を片づけ、次の作業を始める | メイン | Opus 5.5 high | — |
@@ -126,11 +126,11 @@ flowchart LR
 ### 8. ブランチのレビュー
 
 - 統合の前の順番: `git fetch` → `git rebase origin/<base>`（kind=pr で PR を出した後は `git merge origin/<base>`）→ `codex-review branch` → `integrate`。レビューの後に変えたら、レビューからやり直す
-- Codex（gpt-6.1-sol・xhigh、読み取り専用）が、`origin/<base>` との差分全体を見る。結果は `<git の共通ディレクトリ>/codex-review/` に保存され、`integrate` が読む
+- Codex（gpt-6.1-sol・xhigh、読み取り専用）が、`origin/<base>` との差分全体を見る。初回で「直す」をすべて挙げさせ、不具合と退行の「直す」には具体的な再現を書かせる。結果は `<git の共通ディレクトリ>/codex-review/` に保存され、`integrate` が読む
 - 指摘は「直す」と「参考」に分かれ、FAIL の理由になるのは「直す」だけ:
   - 直す: 実際の使い方で起こる不具合、テストや検査や手順を弱める変更、設計の誤り、既存の振る舞いの退行（対象の環境で、前は動いていた使い方が壊れるか、黙って結果が変わる。入力が珍しくても直す）
   - 参考: 要件で変えると決めた振る舞い、仕様の上ではありうるが実際には起こりにくい入力や環境、対象の環境の外で起きる退行
-- 2 回目からは、前回の「直す」が直ったかと、その後の修正の差分だけを見る。rebase や取り込みで履歴か比較元が変わったら全体を見直す
+- 2 回目からは、前回の「直す」が直ったかと、その後の修正の差分だけを見る（effort は high）。rebase や取り込みだけで差分の中身が前回の PASS と同じなら、Codex を呼ばずに結果を引き継ぐ。rebase と修正が重なれば rebase の前後の比較を、取り込み（merge）と修正が重なれば全体を見る
 - 2 往復で PASS にならなければ、統合せず `notify` で知らせて人を待つ
 - 「参考」は直さず、issue の本文に書く
 
@@ -226,7 +226,7 @@ flowchart LR
 | 計画のレビュー | Codex（`codex-review plan`） | gpt-6.1-sol・xhigh |
 | 実装（impl） | サブエージェント | sonnet・high |
 | 検証（verify） | 実装と別のサブエージェント | opus・high |
-| ブランチのレビュー | Codex（`codex-review branch`） | gpt-6.1-sol・xhigh |
+| ブランチのレビュー | Codex（`codex-review branch`） | gpt-6.1-sol・xhigh（再レビューは high） |
 | 広い検索（explore） | Explore | haiku |
 
 - Codex で作業するときも同じ指示（AGENTS.md）を読むが、モデルの割り当ては適用しない。skill は `$issue`・`$wrap-up` で呼ぶ

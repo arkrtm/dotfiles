@@ -1,9 +1,10 @@
 #!/bin/sh
 # codex-review の受け入れ検査: 偽の codex を PATH の先頭に置き、使い方の誤りは終了コード 2、
-# plan と branch は codex exec を読み取り専用の sandbox・effort xhigh で、計画書のパス／<ベース>...HEAD と VERDICT を含むプロンプトで呼ぶこと、
+# plan と branch は codex exec を読み取り専用の sandbox・effort xhigh（再レビューは high）で、計画書のパス／<ベース>...HEAD と VERDICT を含むプロンプトで呼ぶこと、
 # branch は結果を <共通ディレクトリ>/codex-review/<日時>-branch-<merge-base>-<HEAD>.md に保存すること、
 # 依頼文に「直す」と「参考」の仕分けの規則を含めること、引数なしの branch は integrate setup の base（origin/<base>）と比べ、設定が無ければ 2 で使い方、
-# 2 回目からは、同じ merge-base への結果のうち今の HEAD の祖先で最新のものの本文と <その HEAD>...<HEAD> で再レビューを依頼し、無ければ全体。前回を読めなければ止まること
+# 2 回目からは、同じ merge-base への結果のうち今の HEAD の祖先で最新のものの本文と <その HEAD>...<HEAD> で再レビューを依頼し、無ければ全体。前回を読めなければ止まること、
+# rebase の後は range-diff で再レビューし、差分の中身が前回の PASS と同じなら codex を呼ばずに結果を引き継ぐこと
 #   sh tests/acceptance/codex.sh      失敗した項目と要約だけ
 #   V=1 sh tests/acceptance/codex.sh  通った項目も
 set -u
@@ -50,16 +51,17 @@ has() { grep -qx -- "$1" "$T/args"; }
 triage() { grep -qF '「直す」と「参考」に分けて' "$T/args" && grep -qF '実際には起こりにくい入力や環境は「参考」' "$T/args" \
   && grep -qF '既存の振る舞いの退行' "$T/args" && grep -qF '入力が珍しくても「直す」' "$T/args" \
   && grep -qF '要件で変えると決めた振る舞い' "$T/args" && grep -qF '対象の環境の外' "$T/args" && grep -qF '書かれていなければ検査が動く環境' "$T/args" \
-  && grep -qF '捨てずに「参考」に書く' "$T/args"; }
+  && grep -qF '捨てずに「参考」に書く' "$T/args" && grep -qF '具体的な再現（入力・操作 → 誤った結果）を必ず書き' "$T/args"; }
+once() { grep -qF '「直す」はこの回ですべて挙げてください' "$T/args"; } # 初回だけ。再レビューは新しく探さない
 # 全体のレビュー: 再レビューの語が無く、仕分けの規則と「直す」が無ければ PASS
-full() { ! grep -qF '前回の「直す」' "$T/args" && triage && grep -qF '「直す」の指摘がなければ「VERDICT: PASS」' "$T/args"; }
+full() { once && has model_reasoning_effort=xhigh && ! grep -qF '前回の「直す」' "$T/args" && triage && grep -qF '「直す」の指摘がなければ「VERDICT: PASS」' "$T/args"; }
 # フックを止める（tinymemory の記憶を入れず、差分と計画書だけでレビューさせる）
 common() { has exec && has --sandbox && has read-only && has model_reasoning_effort=xhigh && has features.hooks=false; }
 echo plan > "$T/x.md"
 sh "$CR" plan x.md; rc=$?
 [ "$rc" = 0 ] && common && grep -q 'x.md' "$T/args" && ok "plan は計画書のパスを読み取り専用・effort xhigh で渡す" || ng "plan: rc=$rc $(cat "$T/args" 2>/dev/null)"
 has --skip-git-repo-check && ok "plan は git のリポジトリの外でも動く（--skip-git-repo-check）" || ng "plan に --skip-git-repo-check が無い"
-triage && ok "plan は仕分けの規則を渡す" || ng "plan に仕分けの規則が無い: $(cat "$T/args" 2>/dev/null)"
+triage && once && ok "plan は仕分けの規則を渡す" || ng "plan に仕分けの規則が無い: $(cat "$T/args" 2>/dev/null)"
 rm -f "$T/args"; sh "$CR" branch main
 common && grep -qF "$(git merge-base main HEAD)...$(git rev-parse HEAD)" "$T/args" && grep -q 'VERDICT: PASS' "$T/args" \
   && ok "branch は <merge-base>...<HEAD> を SHA で固定して VERDICT と渡す" || ng "branch: $(cat "$T/args" 2>/dev/null)"
@@ -100,7 +102,7 @@ printf '別のブランチの指摘\nVERDICT: PASS\n' > "$d/20991231-235959-bran
 git commit -q --allow-empty -m fix; h1="$(git rev-parse HEAD)"
 # again <前回の本文の 1 行> <前回の HEAD> <今の HEAD>: 再レビューの依頼（前回の本文を依頼文に入れ、分けが無い前回は仕分け直させる）
 again() { grep -qxF "$1" "$T/args" && grep -qF "$2...$3" "$T/args" && ! grep -qF "$from...$3" "$T/args" && ! grep -qF '別のブランチの指摘' "$T/args" \
-  && grep -qF '前回の「直す」' "$T/args" && grep -qF '仕分け直して' "$T/args" && triage && grep -qF 'VERDICT: PASS' "$T/args"; }
+  && grep -qF '前回の「直す」' "$T/args" && grep -qF '仕分け直して' "$T/args" && triage && ! once && has model_reasoning_effort=high && grep -qF 'VERDICT: PASS' "$T/args"; }
 rm -f "$T/args"; sh "$CR" branch main
 again '前回の指摘 A' "$h0" "$h1" && ok "2 回目は前回の本文と <前回の HEAD>...<HEAD> の再レビュー（別のブランチの新しい結果は使わない）" || ng "2 回目: $(cat "$T/args" 2>/dev/null)"
 rm -f "$T/args"; sh "$CR" branch main
@@ -127,10 +129,40 @@ rmdir "$d/20991231-235958-branch-$from-$h1.md"
 # 比較元（merge-base）が変われば、前回の結果があっても全体のレビュー
 rm -f "$T/args"; sh "$CR" branch "$h0"
 full && grep -qF "$h0...$h2" "$T/args" && ok "比較元が変われば全体のレビュー" || ng "比較元が変わった: $(cat "$T/args" 2>/dev/null)"
-# 履歴を書き換えて（rebase など）、保存のどの HEAD も祖先でなくなれば全体のレビュー
-git reset -q --hard "$from"; git commit -q --allow-empty -m rewritten; h3="$(git rev-parse HEAD)"
+# 自分のブランチに無い履歴（別の worktree で作ったブランチなど。reflog に無い）の結果は使わず、全体のレビュー
+git checkout -q --no-track -b feature/y "$from"; git commit -q --allow-empty -m rewritten; h3="$(git rev-parse HEAD)"
 rm -f "$T/args"; sh "$CR" branch main
-full && grep -qF "$from...$h3" "$T/args" && ok "履歴を書き換えて前回の HEAD が祖先でなくなれば全体のレビュー" || ng "履歴の書き換え: $(cat "$T/args" 2>/dev/null)"
+full && grep -qF "$from...$h3" "$T/args" && ok "前回の HEAD が祖先にも自分の reflog にも無ければ全体のレビュー" || ng "別のブランチ: $(cat "$T/args" 2>/dev/null)"
+
+# rebase: main が別のファイルで進み、その上に rebase する
+# 結果は名前の日時で新しい順を決める。1 秒の中で何度も保存するので、呼ぶたびに進む偽の date を使う
+cat > "$T/bin/date" <<SH
+#!/bin/sh
+echo x >> "$T/.git/ticks"; printf '21000101-%06d\n' "\$(wc -l < "$T/.git/ticks")"
+SH
+chmod +x "$T/bin/date"
+git checkout -q --no-track -b feature/z main; seq 1 20 > f; git add f; git commit -q -m f; z0="$(git rev-parse HEAD)"
+rm -f "$T/args"; sh "$CR" branch main
+full && ok "新しいブランチの初回は全体のレビュー" || ng "feature/z の初回: $(cat "$T/args" 2>/dev/null)"
+adv() { git checkout -q main; echo "$1" > "$1"; git add "$1"; git commit -q -m "$1"; git checkout -q feature/z; }
+adv g; git rebase -q main; z1="$(git rev-parse HEAD)"; mb1="$(git rev-parse main)"
+rm -f "$T/args"; sh "$CR" branch main > "$T/err"; rc=$?
+r="$(ls "$d"/*-branch-"$mb1-$z1".md 2>/dev/null)"
+[ "$rc" = 0 ] && [ ! -e "$T/args" ] && [ -n "$r" ] && [ "$(tail -n 1 "$r")" = 'VERDICT: PASS' ] && grep -qF "$z0" "$r" \
+  && ok "rebase しただけ（差分が同じ）なら、codex を呼ばず前回の PASS を今の HEAD の結果にする" || ng "rebase だけ: rc=$rc $(cat "$T/args" "$T/err" 2>/dev/null)"
+# rebase して中身も変えた（空白だけでも）: range-diff で再レビュー
+adv g2; git rebase -q main; sed 's/^7$/7 /' f > f2 && mv f2 f; git commit -q -a --amend --no-edit; z2="$(git rev-parse HEAD)"
+rm -f "$T/args"; sh "$CR" branch main
+grep -qF "git range-diff $mb1..$z1 $(git rev-parse main)..$z2" "$T/args" && ! once && has model_reasoning_effort=high && grep -qF '前回の「直す」' "$T/args" \
+  && ok "rebase して中身も変えたら（空白だけでも）、range-diff で再レビュー" || ng "rebase と変更: $(cat "$T/args" 2>/dev/null)"
+# 前回が FAIL なら、差分が同じでも引き継がない
+r="$(ls "$d"/*-"$z2".md)"; printf '指摘 Z\nVERDICT: FAIL\n' > "$r"; adv g3; git rebase -q main
+rm -f "$T/args"; sh "$CR" branch main
+grep -qxF '指摘 Z' "$T/args" && ok "差分が同じでも、前回が FAIL なら再レビューする" || ng "FAIL の後の rebase: $(cat "$T/args" 2>/dev/null)"
+# merge で取り込んだ後に中身も変えた: range-diff は merge コミットを見ないので全体
+git checkout -q main; echo h > h; git add h; git commit -q -m h; git checkout -q feature/z; git merge -q --no-edit main; echo more >> f; git commit -q -a -m more
+rm -f "$T/args"; sh "$CR" branch main
+full && ok "merge で取り込んで変えたら全体のレビュー" || ng "merge の後: $(cat "$T/args" 2>/dev/null)"
 
 [ "$fail" = 0 ] && echo "acceptance codex: ok"
 [ "$fail" = 0 ]
