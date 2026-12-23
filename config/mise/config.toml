@@ -34,7 +34,7 @@ herdr = { version = "latest", os = ["linux", "macos"] } # エージェントの�
 
 # git
 lazygit = "latest"
-delta = "latest" # diff の表示（~/.gitconfig の pager。config/git/README.md）
+delta = "latest" # diff の表示（config/git/config の pager）
 
 # エディタ・ファイラー
 "aqua:neovim/neovim" = "latest" # backend を書くのは、登録の既定（vfox）が lock があっても GitHub の API を呼び、制限で落ちるため

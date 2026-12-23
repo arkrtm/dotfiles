@@ -88,7 +88,7 @@ $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [En
     Get-Command nvim, gh, rg, fzf, uv | Format-Table Name, Source    # どれも見つかる
     ```
 
-任意: Docker Desktop`winget install -e --id Docker.DockerDesktop --source winget`
+任意: Docker Desktop は `winget install -e --id Docker.DockerDesktop --source winget`
 
 ## 制限
 

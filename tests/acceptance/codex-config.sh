@@ -10,17 +10,17 @@ fail=0
 ok() { [ -n "${V:-}" ] && echo "ok   $1"; return 0; }
 ng() { echo "FAIL $1"; fail=1; }
 MISE="$(command -v mise)" || { echo "FAIL mise が無い（結合に使う）"; exit 1; }
-# uv の実体のパス。mise の shim は HOME を替えると起動できない（mise の設定を HOME の下から読む）ので、HOME を替える前に決め、下で一時の bin から使う。
-# mise が無い・mise の道具でない（CI の pipx の uv など）ときは PATH の uv
+# uv の実体のパス。mise の shim は HOME を替えると起動できない（mise の設定を HOME の下から読む）ので、HOME を替える前に決める。
+# mise の道具でない（CI の pipx の uv など）ときは PATH の uv。検査が TOML を読む Python に使う
 uvbin="$(mise which uv 2>/dev/null || command -v uv)" && [ -x "$uvbin" ] || { echo "FAIL uv が無い（mise が入れる。CI はワークフローで入れる）"; exit 1; }
-# uv が取得する Python と tomlkit は、一時 HOME でなくいつもの場所に置く（実行のたびに取得しない）
+# uv が取得する Python は、一時 HOME でなくいつもの場所に置く（実行のたびに取得しない）
 UV_CACHE_DIR="$("$uvbin" cache dir)" && UV_PYTHON_INSTALL_DIR="$("$uvbin" python dir)" || { echo "FAIL uv の置き場所を得られない"; exit 1; }
 export UV_CACHE_DIR UV_PYTHON_INSTALL_DIR
 
 T=""; trap 'trap "" HUP INT TERM; rm -rf ${T:+"$T"}' EXIT
 trap 'exit 1' HUP INT TERM
 T="$(trap '' HUP INT TERM; mktemp -d)"
-export TMPDIR="$T" # uv run --script は TMPDIR にロックのファイルを残す。scripts/check の残りに数えられないよう、消える場所に置く
+export TMPDIR="$T" # uv は TMPDIR にロックのファイルを残す。scripts/check の残りに数えられないよう、消える場所に置く
 umask 022 # 素朴に作れば 644 になる umask で、600 で書くことを見る
 # tj <ファイル>: TOML を tomllib で読み、値を型付きで（1・1.0・true を区別して）JSON にする
 TJ='import json, sys, tomllib
