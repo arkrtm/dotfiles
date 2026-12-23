@@ -103,7 +103,7 @@ if [ "${1:-}" = --check ]; then
   case "$cv" in codex-cli*) ok "codex が ~/.local/bin に入り動く（$cv）" ;; *) ng "codex が動かない: $cv" ;; esac
   grep -l 'Codex installer' "$HOME"/dotfiles/shell/* "$HOME/.profile" "$HOME/.bashrc" "$HOME/.zshrc" 2>/dev/null | grep . && ng "Codex のインストーラーが起動ファイルに書き足した" || ok "Codex のインストーラーは起動ファイルを変えない"
   CT="$HOME/.codex/config.toml"
-  if ! grep -q '@HOME@' "$CT" && grep -qxF "writable_roots = [\"$HOME/.tinymemory\"]" "$CT" && grep -qx 'model_reasoning_effort = "xhigh"' "$CT" && grep -qx 'model = "gpt-6.1-sol"' "$CT" \
+  if ! grep -q '@HOME@' "$CT" && grep -qxF "writable_roots = [\"$HOME/.tinymemory\"]" "$CT" && grep -qx 'model_reasoning_effort = "xhigh"' "$CT" && grep -qx 'model = "gpt-6.2-sol"' "$CT" \
     && grep -qxF '[plugins."ponytail@ponytail"]' "$CT" && grep -qx '\[mcp_servers.linear\]' "$CT"; then ok "config.toml はテンプレートから生成される"; else ng "config.toml: $(cat "$CT")"; fi
   grep -qxF '[hooks.state."a:session_start:0:0"]' "$CT" && grep -qx 'trusted_hash = "sha256:aa"' "$CT" && grep -qxF '[projects."/x"]' "$CT" \
     && ! grep -q 'model = "old"' "$CT" && grep -qx '\[other\]' "$CT" && grep -qx 'k = 1' "$CT" && ok "テンプレートに無い表（Codex が書いた承認・信頼・ほか）は値ごと残る" || ng "引き継ぎ: $(cat "$CT")"

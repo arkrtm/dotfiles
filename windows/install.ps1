@@ -70,9 +70,11 @@ $Links = @(
   @{ Src = 'config/agents/skills/wrap-up'; Dst = "$H\.claude\skills\wrap-up"; Dir = $true }
   @{ Src = 'config/agents/skills/handoff'; Dst = "$H\.claude\skills\handoff"; Dir = $true }
   @{ Src = 'config/agents/skills/grill'; Dst = "$H\.claude\skills\grill"; Dir = $true }
+  @{ Src = 'config/agents/skills/reflect'; Dst = "$H\.claude\skills\reflect"; Dir = $true }
   @{ Src = 'config/agents/skills/issue'; Dst = "$H\.agents\skills\issue"; Dir = $true }
   @{ Src = 'config/agents/skills/wrap-up'; Dst = "$H\.agents\skills\wrap-up"; Dir = $true }
   @{ Src = 'config/agents/skills/grill'; Dst = "$H\.agents\skills\grill"; Dir = $true }
+  @{ Src = 'config/agents/skills/reflect'; Dst = "$H\.agents\skills\reflect"; Dir = $true }
   @{ Src = 'ssh/config'; Dst = "$H\.ssh\config" }
   # CurrentUserAllHosts（pwsh のどのホストでも読む）
   @{ Src = 'windows/powershell/profile.ps1'; Dst = "$Documents\PowerShell\profile.ps1" }

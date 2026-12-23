@@ -23,9 +23,11 @@ BeforeDiscovery {
     @{ Src = 'config/agents/skills/wrap-up'; Dst = '.claude/skills/wrap-up' }
     @{ Src = 'config/agents/skills/handoff'; Dst = '.claude/skills/handoff' }
     @{ Src = 'config/agents/skills/grill'; Dst = '.claude/skills/grill' }
+    @{ Src = 'config/agents/skills/reflect'; Dst = '.claude/skills/reflect' }
     @{ Src = 'config/agents/skills/issue'; Dst = '.agents/skills/issue' }
     @{ Src = 'config/agents/skills/wrap-up'; Dst = '.agents/skills/wrap-up' }
     @{ Src = 'config/agents/skills/grill'; Dst = '.agents/skills/grill' }
+    @{ Src = 'config/agents/skills/reflect'; Dst = '.agents/skills/reflect' }
     @{ Src = 'ssh/config'; Dst = '.ssh/config' }
     @{ Src = 'windows/powershell/profile.ps1'; Dst = 'Documents/PowerShell/profile.ps1' }
     @{ Src = 'windows/terminal/dotfiles.json'; Dst = 'AppData/Local/Microsoft/Windows Terminal/Fragments/dotfiles/dotfiles.json' }
@@ -662,7 +664,7 @@ lit = '''
   }
   It '既存の設定に同じキーや同じ表が 2 回あって不正なときは、重複が消えて同じ意味に見えても直して退避する' {
     $ponytail = "[marketplaces.ponytail]`nsource_type = `"git`"`nsource = `"https://github.com/DietrichGebert/ponytail.git`"`n"
-    foreach ($case in @(@{ n = 'dup-key'; t = $Base.Replace("model = `"gpt-6.1-sol`"`n", "model = `"gpt-6.1-sol`"`nmodel = `"gpt-6.1-sol`"`n") }, @{ n = 'dup-table'; t = $Base + "`n" + $ponytail })) {
+    foreach ($case in @(@{ n = 'dup-key'; t = $Base.Replace("model = `"gpt-6.2-sol`"`n", "model = `"gpt-6.2-sol`"`nmodel = `"gpt-6.2-sol`"`n") }, @{ n = 'dup-table'; t = $Base + "`n" + $ponytail })) {
       $conf = Join-Path $TestDrive "$($case.n)\config.toml"
       $null = New-Item -ItemType Directory -Path (Split-Path -Parent $conf) -Force
       $case.t | Should -Not -BeExactly $Base

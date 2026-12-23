@@ -30,7 +30,6 @@ for m in $(jq -r '.defaultProvider + "/", .enabledModels[]' "$P/settings.json") 
 done
 v="$(sed -n 's|^"github:earendil-works/pi" = { version = "\([0-9.]*\)".*|\1|p' "$ROOT/config/mise/config.toml")"
 chk "CI の pi の版は mise と同じ（${v:-なし}）" grep -qF "pi-coding-agent@${v:-なし}" "$ROOT/.github/workflows/check.yml"
-# 上の版の pi が知っている窓は 500k。272k を超えると単価が上がる
 for m in $(jq -r '.compaction.modelOverrides | keys[]' "$P/settings.json"); do chk "要約の設定のモデルを使っている: $m" jq -e --arg m "$m" '.enabledModels | index($m)' "$P/settings.json" >/dev/null; done
 for r in plan impl verify explore; do chk "役の名前: $r" grep -qx "name: $r" "$P/agents/$r.md"; done
 
@@ -43,6 +42,16 @@ else skip "guard の判定（TypeScript を読める node が無い）"
 fi
 
 if command -v pi >/dev/null 2>&1 && command -v node >/dev/null 2>&1; then
+  # 指定したモデルを、固定した版の pi が知っている（無い名前でも pi は起動する）。ログインしていない提供元は一覧に出ないので、偽のログインを置く
+  mkdir "$T/pihome"
+  printf '%s' '{"openai-codex":{"type":"oauth","access":"x","refresh":"x","expires":9999999999999}}' > "$T/pihome/auth.json"
+  HOME="$T" PI_CODING_AGENT_DIR="$T/pihome" PI_OFFLINE=1 pi --list-models gpt 2>&1 | awk '{ print $1 "/" $2, $3 }' > "$T/models"
+  for m in $(jq -r '.defaultProvider + "/" + .defaultModel, .enabledModels[]' "$P/settings.json") $(sed -n 's/^model: //p' "$P"/agents/*.md); do
+    chk "pi が知っているモデル: $m" grep -q "^$m " "$T/models"
+  done
+  for m in $(jq -r '.compaction.modelOverrides | keys[]' "$P/settings.json"); do
+    chk "要約の設定は窓が 500K のモデルだけ: $m" grep -qx "$m 500K" "$T/models"
+  done
   H="$T/h"; A="$H/.pi/agent"; mkdir -p "$A/extensions" "$H/bin" "$H/repo"
   ln -s "$P"/extensions/*.ts "$A/extensions/"; ln -s "$P/agents" "$A/agents"
   jq '.packages = []' "$P/settings.json" > "$A/settings.json" # パッケージの取得はしない（ネットワーク無し）

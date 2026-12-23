@@ -6,11 +6,11 @@
 
 - **要件の不明点**: 推測で進めない。設計・実装に入る前に質問し尽くし（または調べて根拠を示し）、完全に理解してから進む。要件が明確になった後の実装の判断は、止まらずに決めて進める
 - **変更の量**: 目的に必要な最小の変更だけをする。頼まれていない機能・抽象化・設定項目・依存は足さない（コードの書き方と量の指示は、CC ではプラグイン ponytail が毎ターン入れる）
-- **検証**: 目標を検証可能な形にして確認するまで繰り返す。テストは superpowers の TDD に従う。完了と言う前に検査を通し、結果を示す
+- **検証**: 目標を検証可能な形にして確認するまで繰り返す。テストは superpowers の TDD に従う。条件を広げる・緩める修正では、当てはまってはいけない場合も検査する。完了と言う前に検査を通し、結果を示す
 - **学び**: ユーザーは、任せた後も自分で説明できるエンジニアでいたい。設計の判断を報告するときは、選ばなかった案と理由を 1 行添える
 - **リファクタ**: 無関係な箇所は触らない（気づいた不要なコードは伝えるだけ）。ただし**触った箇所は触る前より整った状態で終える**（TDD の REFACTOR）。それを超える整理は別 issue に切り出して提案する
 - **原因**: 再試行・待ち時間・特例の分岐・型の緩和を足したくなったら、原因が隠れている印。先に原因を確かめ、足すなら理由を示す
-- **同じ失敗を繰り返さない**: 同じ種類の指摘や間違いが 2 回目なら、文章の注意ではなく、型・lint・ast-grep の規則・テストで機械的に防ぐ
+- **同じ失敗を繰り返さない**: 訂正・レビューの FAIL・同じ失敗の 2 回目があれば、その場で reflect skill を使い、残りの作業から守る。文章の注意より、型・lint・テストで機械的に防ぐ
 
 開発の手順は superpowers の skill に従う（ここに手順を書かない）。ただし次の skill は、この指示の方法に置き換える:
 
@@ -22,7 +22,7 @@
 | requesting-code-review | `codex-review`（「レビュー」の節） |
 | finishing-a-development-branch | `integrate`（「Git」の節）と `/wrap-up` |
 
-そのまま使う: writing-plans（置き場は「Linear」の節）・test-driven-development・systematic-debugging・verification-before-completion・receiving-code-review・dispatching-parallel-agents・writing-skills・using-superpowers・diagnosing-superpowers。Linear の記録の手順は skill の `/issue`・`/wrap-up`（dotfiles）。
+そのまま使う: writing-plans（置き場は「Linear」の節）・test-driven-development・systematic-debugging・verification-before-completion・receiving-code-review・dispatching-parallel-agents・writing-skills・using-superpowers・diagnosing-superpowers。Linear の記録の手順は `/issue`・`/wrap-up`。
 
 この指示は Claude Code・pi・Codex の共通（dotfiles の `config/agents/AGENTS.md`）。以下は Claude Code の書き方で記す。pi と Codex での読み替え:
 
@@ -48,15 +48,15 @@
 
 ## モデルの割り当て
 
-Claude Code と pi（Codex には適用しない）。pi の役とモデルは `~/.pi/agent/agents/` に定義してあるので、Agent ツールの `subagent_type` に `plan`・`impl`・`verify`・`explore` を渡し、`model` は渡さない。以下と表のモデルは Claude Code のもの。メインのセッション（settings.json の既定の Opus 5.5 high）は、人との会話、要件と受け入れ条件の合意、取りまとめ、Linear・git・テストを受け持つ。ほかのフェーズは独立したエージェントに任せ、Agent ツールに次の `model`・`effort` を渡す:
+Claude Code と pi（Codex には適用しない）。pi の役とモデルは `~/.pi/agent/agents/` に定義してあるので、Agent ツールの `subagent_type` に `plan`・`impl`・`verify`・`explore` を渡し、`model` は渡さない。以下と表のモデルは Claude Code のもの。メインのセッション（`opus`・`medium`）は、人との会話、要件と受け入れ条件の合意、取りまとめ、Linear・git・テストを受け持つ。ほかのフェーズは独立したエージェントに任せ、Agent ツールに次の `model`・`effort` を渡す:
 
 | フェーズ | 担当 | model・effort |
 | -- | -- | -- |
-| 設計・計画 | サブエージェント | `opus`・`xhigh` |
-| 計画のレビュー | Codex（`codex-review plan`） | gpt-6.1-sol xhigh |
-| 実装（plan のタスクごと） | サブエージェント | `sonnet`・`high` |
+| 設計・計画 | サブエージェント | `opus`・`high` |
+| 計画のレビュー | Codex（`codex-review plan`） | gpt-6.2-sol xhigh |
+| 実装（plan のタスクごと） | サブエージェント | `sonnet`・`medium` |
 | 検証（受け入れ条件を実際に動かす） | 実装と別のサブエージェント | `opus`・`high` |
-| ブランチのレビュー | Claude の別セッション（`codex-review branch`） | `opus` xhigh（再レビューは high） |
+| ブランチのレビュー | Claude の別セッション（`codex-review branch`） | `opus` high（再レビューは medium） |
 | 広い検索 | Explore | `model: haiku`（渡さないとメインのモデルになる） |
 
 - 依頼には Linear の本文（要件・受け入れ条件）と読むファイルを渡す

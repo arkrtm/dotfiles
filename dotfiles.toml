@@ -37,9 +37,11 @@ history.enabled = false # 設定の履歴はこのリポジトリの git に任�
 "~/.claude/skills/wrap-up" = "config/agents/skills/wrap-up"
 "~/.claude/skills/handoff" = "config/agents/skills/handoff"
 "~/.claude/skills/grill" = "config/agents/skills/grill"
+"~/.claude/skills/reflect" = "config/agents/skills/reflect"
 "~/.agents/skills/issue" = "config/agents/skills/issue"
 "~/.agents/skills/wrap-up" = "config/agents/skills/wrap-up"
 "~/.agents/skills/grill" = "config/agents/skills/grill"
+"~/.agents/skills/reflect" = "config/agents/skills/reflect"
 "~/.pi/agent/AGENTS.md" = "config/agents/AGENTS.md"
 
 # Claude Code

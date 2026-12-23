@@ -46,8 +46,8 @@ check "permissions.deny で、見本の除外（.env.example・.env.sample・.en
   jq -e '.permissions.deny as $d | ($d | index("Read(.env.*)")) as $a
     | ["Read(!.env.example)", "Read(!.env.sample)", "Read(!.env.template)"] | all(. as $x | ($d | index($x)) > $a)' "$S"
 # 既定のモデルは Opus 5.5 high（Opus 5.5 では最上位の effortLevel は無視されるので modelSettings に書く）
-check "settings.json の model が opus[1m]（claude plugin が書き換える形。Opus 5.5 では opus と同じ）" [ "$(jq -r '.model' "$S")" = 'opus[1m]' ]
-check "settings.json の modelSettings の claude-opus-5-5 の effortLevel が high" [ "$(jq -r '.modelSettings["claude-opus-5-5"].effortLevel' "$S")" = high ]
+check "settings.json の model が opus[1m]（claude plugin が書き換える形。今の Opus では opus と同じ）" [ "$(jq -r '.model' "$S")" = 'opus[1m]' ]
+check "settings.json の modelSettings の claude-opus-5-6 の effortLevel が medium" [ "$(jq -r '.modelSettings["claude-opus-5-6"].effortLevel' "$S")" = medium ]
 check "statusLine は ~/.claude/statusline.sh" [ "$(jq -r '.statusLine | "\(.type) \(.command)"' "$S")" = 'command $HOME/.claude/statusline.sh' ]
 # check・fmt のフック（scripts/check・scripts/fmt の決まり）と bare の pre-receive はやめた
 check "Stop のフックは agent-status だけ（check.sh が無い）" [ "$(jq -r '.hooks.Stop[].hooks[].command' "$S")" = '$HOME/.local/bin/agent-status done' ]
@@ -73,7 +73,7 @@ check "SessionStart（clear）に agent-pane cleanup" [ "$(jq -r '.hooks.Session
 check "SessionEnd に agent-pane cleanup" sh -c "printf '%s\n' \"\$1\" | grep -qx '\$HOME/.local/bin/agent-pane cleanup'" _ "$(hk SessionEnd)"
 
 # ---- skill は issue・wrap-up・handoff。dotfiles.tomlにある。グローバルの gitignore も
-check "config/agents/skills は grill・handoff・issue・wrap-up だけ" [ "$(ls "$ROOT/config/agents/skills" | tr '\n' ' ')" = "grill handoff issue wrap-up " ]
+check "config/agents/skills は grill・handoff・issue・reflect・wrap-up だけ" [ "$(ls "$ROOT/config/agents/skills" | tr '\n' ' ')" = "grill handoff issue reflect wrap-up " ]
 links="$(sh "$ROOT/tests/links.sh")"
 check "dotfiles.tomlを読めた" [ -n "$links" ]
 for s in issue wrap-up; do
@@ -125,7 +125,7 @@ rule "グローバル指示の読み替え: 選択肢での質問" "$C" '選択�
 rule "グローバル指示の読み替え: 会話の区切り" "$C" '会話の区切り' '`/clear`' 'handoff skill' '`/new`'
 rule "グローバル指示: Python は uv" "$C" 'Python' '`uv`' '`uv run`'
 rule "グローバル指示: 作業中の保存は relay" "$C" 'remember skill' '--tags relay' '`ARK-nn` で始める'
-rule "グローバル指示: 2 回目の指摘は機械的に防ぐ" "$C" '2 回目なら' 'lint' 'テスト'
+rule "グローバル指示: 訂正・FAIL・2 回目の失敗は reflect で防ぐ" "$C" 'レビューの FAIL' '2 回目' 'reflect skill' 'lint' 'テスト'
 # レビュー
 rule "グローバル指示: 指摘は「直す」と「参考」に分け、FAIL は「直す」だけ" "$C" 'codex-review' '「直す」と「参考」に分ける' 'FAIL の理由になるのは「直す」だけ'
 rule "codex-review の分け方: 起こりにくい入力は「参考」" "$ROOT/bin/codex-review" '実際には起こりにくい' '「参考」'
@@ -135,11 +135,11 @@ rule "グローバル指示: ブランチのレビューは PASS まで、2 回�
 rule "グローバル指示: 「参考」は issue の本文に" "$C" '「参考」の指摘は直さず' 'issue の本文に書く'
 rule "グローバル指示: rebase や取り込みだけなら PASS を引き継ぎ、取り込みと修正が重なればレビューは全体" "$C" '`codex-review branch`' 'rebase や取り込み（merge）だけで差分の中身が前回の PASS と同じなら' '全体を見直す'
 rule "グローバル指示: 2 往復で通らなければ notify（ブランチのレビュー）" "$C" '`codex-review branch`' '2 往復で PASS にならなければ' 'notify'
-rule "グローバル指示: ブランチのレビュー役は Claude で、枠が切れたら人を待つ" "$C" '| ブランチのレビュー |' 'Claude の別セッション' '`opus` xhigh'
+rule "グローバル指示: ブランチのレビュー役は Claude で、枠が切れたら人を待つ" "$C" '| ブランチのレビュー |' 'Claude の別セッション' '`opus` high'
 rule "グローバル指示: レビューが止まったら別のモデルに替えず人を待つ" "$C" 'レビューが止まりました' '別のモデルに替えたりせず' '人を待つ'
 # モデルの割り当て
-rule "グローバル指示: 設計・計画のモデル" "$C" '| 設計・計画 |' '`opus`・`xhigh`'
-rule "グローバル指示: 実装のモデル" "$C" '| 実装（plan のタスクごと） |' '`sonnet`・`high`'
+rule "グローバル指示: 設計・計画のモデル" "$C" '| 設計・計画 |' '`opus`・`high`'
+rule "グローバル指示: 実装のモデル" "$C" '| 実装（plan のタスクごと） |' '`sonnet`・`medium`'
 rule "グローバル指示: 検証のモデル（実装と別の担当）" "$C" '| 検証（受け入れ条件' '実装と別のサブエージェント' '`opus`・`high`'
 rule "グローバル指示: 広い検索のモデル" "$C" '| 広い検索 |' '`model: haiku`'
 rule "グローバル指示: Agent の description は役割名" "$C" 'Agent の description は役割名' '`plan`' '`impl`' '`verify`' '`explore`'
@@ -212,6 +212,8 @@ absent "wrap-up: 指摘の判定にコミットの時刻を使わない" "$WU" '
 rule "wrap-up: 次の作業の始め方" "$WU" 'handoff skill' '`/clear`' '`/new`' '`/issue ARK-nn`' 'herdr か tmux の中なら' 'そのリポジトリで新しいセッション'
 absent "wrap-up は git branch -d を使わない（base と元のブランチが違うと拒むため）" "$WU" 'git branch -d'
 rule "issue: 設計の前にユーザーの案を聞く（飛ばせる）" "$IS" 'ユーザーの案を 3 行' '「飛ばす」'
+absent "reflect: エージェントが自分で使える" "$ROOT/config/agents/skills/reflect/SKILL.md" 'disable-model-invocation'
+rule "wrap-up: 先に reflect" "$WU" 'reflect skill'
 rule "grill: 人が呼んだときだけ" "$ROOT/config/agents/skills/grill/SKILL.md" 'disable-model-invocation: true'
 rule "handoff: description に統合の後の次の issue" "$HO" 'description:' '統合の後に次の issue を始める'
 rule "handoff: 次の issue は /issue から" "$HO" '次の issue の番号' '`/issue ARK-nn` から始める'

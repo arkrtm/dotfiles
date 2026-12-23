@@ -1,6 +1,6 @@
 #!/bin/sh
 # codex-review の受け入れ検査: 偽の codex と claude を PATH の先頭に置き、使い方の誤りは終了コード 2、
-# plan は codex exec を読み取り専用の sandbox・effort xhigh で、branch は claude -p を読み取りのツールだけ・effort xhigh（再レビューは high）で、
+# plan は codex exec を読み取り専用の sandbox・effort xhigh で、branch は claude -p を読み取りのツールだけ・effort high（再レビューは medium）で、
 # 計画書のパス／<ベース>...HEAD と VERDICT を含むプロンプトで呼ぶこと、branch は API キーを渡さず、サブスクのログインでなければ・枠が切れたら知らせて止まること、
 # branch は結果を <共通ディレクトリ>/codex-review/<日時>-branch-<merge-base>-<HEAD>.md に保存すること、
 # 依頼文に「直す」と「参考」の仕分けの規則を含めること、引数なしの branch は integrate setup の base（origin/<base>）と比べ、設定が無ければ 2 で使い方、
@@ -65,7 +65,7 @@ triage() { grep -qF '「直す」と「参考」に分けて' "$T/args" && grep 
   && grep -qF '捨てずに「参考」に書く' "$T/args" && grep -qF '具体的な再現（入力・操作 → 誤った結果）を必ず書き' "$T/args"; }
 once() { grep -qF '「直す」はこの回ですべて挙げてください' "$T/args"; } # 初回だけ。再レビューは新しく探さない
 # 全体のレビュー: 再レビューの語が無く、仕分けの規則と「直す」が無ければ PASS
-full() { once && asks xhigh && ! grep -qF '前回の「直す」' "$T/args" && triage && grep -qF '「直す」の指摘がなければ「VERDICT: PASS」' "$T/args"; }
+full() { once && asks high && ! grep -qF '前回の「直す」' "$T/args" && triage && grep -qF '「直す」の指摘がなければ「VERDICT: PASS」' "$T/args"; }
 # asks <effort>: claude に、読み取りのツールだけ・尋ねる操作は拒否・ユーザーの設定（フック・プラグイン・許可）と MCP を読まない形で頼む
 asks() { has claude && has -p && has "$1" && has Bash,Read,Grep,Glob && has dontAsk && has --restricted && has --strict-mcp-config && has opus; }
 # フックを止める（tinymemory の記憶を入れず、計画書だけでレビューさせる）
@@ -78,7 +78,7 @@ triage && once && ok "plan は仕分けの規則を渡す" || ng "plan に仕分
 [ -e "$T/stdin" ] && [ ! -s "$T/stdin" ] && ok "codex に標準入力を渡さない（入力の終わりを待って止まらない）" || ng "codex に標準入力が渡る: $(cat "$T/stdin" 2>/dev/null)"
 rm -f "$T/args"; ANTHROPIC_API_KEY=k ANTHROPIC_AUTH_TOKEN=k CLAUDE_CODE_USE_BEDROCK=1 sh "$CR" branch main
 [ ! -e "$T/key" ] && ok "branch は API キーやクラウド経由の設定を claude に渡さない（従量課金にしない）" || ng "claude に API キーが渡る"
-asks xhigh && grep -qF "$(git merge-base main HEAD)...$(git rev-parse HEAD)" "$T/args" && grep -q 'VERDICT: PASS' "$T/args" \
+asks high && grep -qF "$(git merge-base main HEAD)...$(git rev-parse HEAD)" "$T/args" && grep -q 'VERDICT: PASS' "$T/args" \
   && ok "branch は <merge-base>...<HEAD> を SHA で固定して VERDICT と渡す" || ng "branch: $(cat "$T/args" 2>/dev/null)"
 full && ok "branch の初回は全体のレビューを、仕分けの規則と「直す」が無ければ PASS で依頼する" || ng "branch の初回: $(cat "$T/args" 2>/dev/null)"
 saved="$(ls "$T/.git/codex-review/"*-branch-"$(git merge-base main HEAD)-$(git rev-parse HEAD)".md 2>/dev/null)"
@@ -124,7 +124,7 @@ printf '別のブランチの指摘\nVERDICT: PASS\n' > "$d/20991231-235959-bran
 git commit -q --allow-empty -m fix; h1="$(git rev-parse HEAD)"
 # again <前回の本文の 1 行> <前回の HEAD> <今の HEAD>: 再レビューの依頼（前回の本文を依頼文に入れ、分けが無い前回は仕分け直させる）
 again() { grep -qxF "$1" "$T/args" && grep -qF "$2...$3" "$T/args" && ! grep -qF "$from...$3" "$T/args" && ! grep -qF '別のブランチの指摘' "$T/args" \
-  && grep -qF '前回の「直す」' "$T/args" && grep -qF '仕分け直して' "$T/args" && triage && ! once && asks high && grep -qF 'VERDICT: PASS' "$T/args"; }
+  && grep -qF '前回の「直す」' "$T/args" && grep -qF '仕分け直して' "$T/args" && triage && ! once && asks medium && grep -qF 'VERDICT: PASS' "$T/args"; }
 rm -f "$T/args"; sh "$CR" branch main
 again '前回の指摘 A' "$h0" "$h1" && ok "2 回目は前回の本文と <前回の HEAD>...<HEAD> の再レビュー（別のブランチの新しい結果は使わない）" || ng "2 回目: $(cat "$T/args" 2>/dev/null)"
 rm -f "$T/args"; sh "$CR" branch main
@@ -175,7 +175,7 @@ r="$(ls "$d"/*-branch-"$mb1-$z1".md 2>/dev/null)"
 # rebase して中身も変えた（空白だけでも）: range-diff で再レビュー
 adv g2; git rebase -q main; sed 's/^7$/7 /' f > f2 && mv f2 f; git commit -q -a --amend --no-edit; z2="$(git rev-parse HEAD)"
 rm -f "$T/args"; sh "$CR" branch main
-grep -qF "git range-diff $mb1..$z1 $(git rev-parse main)..$z2" "$T/args" && ! once && asks high && grep -qF -- '-+7' "$T/args" && grep -qF '前回の「直す」' "$T/args" \
+grep -qF "git range-diff $mb1..$z1 $(git rev-parse main)..$z2" "$T/args" && ! once && asks medium && grep -qF -- '-+7' "$T/args" && grep -qF '前回の「直す」' "$T/args" \
   && ok "rebase して中身も変えたら（空白だけでも）、range-diff で再レビュー" || ng "rebase と変更: $(cat "$T/args" 2>/dev/null)"
 # rebase して修正のコミットを足した: 足したコミットの中身も渡す
 adv g4; git rebase -q main; echo 足した修正 > fix.txt; git add fix.txt; git commit -q -m 'add fix'; z2="$(git rev-parse HEAD)"

@@ -100,7 +100,7 @@ trust_level = "trusted"
 screen_reader_detection_done = true
 EOF
 cat > "$T/want" <<EOF
-model = "gpt-6.1-sol"
+model = "gpt-6.2-sol"
 model_reasoning_effort = "xhigh"
 notify = ["/Applications/Codex.app/Contents/Resources/notify", "--from-desktop"]
 
@@ -169,7 +169,7 @@ hold; inst; rc=$?
 # 3. 意味がテンプレートと同じで、表の並び・書式（リテラル文字列・インラインの表・ドット付きキー・複数行の配列）だけ違う → 書き換えない
 same_toml() { cat <<EOF
 model_reasoning_effort = "xhigh"
-model = 'gpt-6.1-sol'
+model = 'gpt-6.2-sol'
 
 [mcp_servers]
 linear = { url = "https://mcp.linear.app/mcp" }
@@ -202,7 +202,7 @@ fresh; printf 'model = "old"\n[tui\n' > "$T/x"; put "$T/x"; hold; inst; rc=$?
 #    結合どおりに書くか、止まって元のままか
 fresh; printf 'plugins.other.enabled = true\nmcp_servers.node_repl.command = "n"\n\n[tui]\nx = 1\n' > "$T/x"; put "$T/x"
 cat > "$T/want" <<EOF
-model = "gpt-6.1-sol"
+model = "gpt-6.2-sol"
 model_reasoning_effort = "xhigh"
 plugins.other.enabled = true
 plugins."ponytail@ponytail".enabled = true

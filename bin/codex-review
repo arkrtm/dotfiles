@@ -9,7 +9,7 @@
 #   - 同じ merge-base で、前回の HEAD が今の HEAD の祖先: 前回の本文と <前回の HEAD>...<HEAD> で再レビュー
 #   - このブランチを rebase した（前回の HEAD がブランチの reflog にあり、merge コミットが無い）: 前回の本文と git range-diff で再レビュー
 #   - どれでもない: 全体
-# effort は全体と計画が xhigh、再レビュー（範囲が狭い）が high
+# effort: 計画（Codex）は xhigh、ブランチ全体（Claude）は high、再レビュー（範囲が狭い）は medium
 # Claude の枠が切れたとき・サブスクでログインしていないときは、ほかのモデルや従量課金に替えず、notify で知らせて止まる（結果は残さない）
 # 名前が codex-review なのは、結果の置き場所と settings.json の deny・windows/ の包みがこの名前を使うため
 set -eu
@@ -25,7 +25,7 @@ case "${1:-}" in
     [ -f "${2:-}" ] || usage
     skip=--skip-git-repo-check # 計画書はリポジトリの外にあってもよい
     prompt="厳しいレビュアーとして、計画書 $2 を読んでください。方針の誤り、見落としている要件、もっと単純な代替案を重要度順に挙げてください。${rule}${all}問題がなければ「指摘なし」とだけ書いてください。" ;;
-  branch)
+  branch) effort=high
     # ベースの既定は integrate が探す比較元（origin/<base>）。fetch はしない（呼ぶ側が済ませる。進んでいれば integrate が止める）
     base="${2:-}"
     if [ -z "$base" ]; then
@@ -76,7 +76,7 @@ case "${1:-}" in
     if [ -n "$prev" ]; then
       # 前回の本文はここで読んで渡す（Claude に読みに行かせると、読めなかった結果が次の回の前回になり、直っていない指摘が消える）
       pbody="$(cat -- "$prev")" || { echo "前回のレビューの結果（$prev）を読めないので、レビューしません" >&2; exit 1; }
-      effort=high
+      effort=medium
       range="git diff $phead...$head"
       rdiff=""
       if [ "$how" = rebased ]; then

@@ -30,7 +30,7 @@ ORANGE=$(printf '\033[38;5;173m'); WHITE=$(printf '\033[97m'); RST=$(printf '\03
 I_CTX=$(printf '\357\207\200'); I_5H=$(printf '\357\200\227'); I_7D=$(printf '\357\201\263') # nf-fa-database・clock_o・calendar
 GREEN=$(printf '\033[32m'); YELLOW=$(printf '\033[33m'); RED=$(printf '\033[31m')
 nicon() { printf '%s' "$1" | grep -oF "$2" | wc -l | tr -d ' '; } # 文字列 $1 の中のアイコン $2 の数
-mkdir -p "$T/codex"; printf 'model = "gpt-6.1-sol"\nmodel_reasoning_effort = "xhigh"\n\n[profiles.x]\nmodel = "other"\n' > "$T/codex/config.toml"
+mkdir -p "$T/codex"; printf 'model = "gpt-6.2-sol"\nmodel_reasoning_effort = "xhigh"\n\n[profiles.x]\nmodel = "other"\n' > "$T/codex/config.toml"
 export CODEX_HOME="$T/codex"
 hm="$(date -d "@$reset" +%H:%M 2>/dev/null || date -r "$reset" +%H:%M)"
 
@@ -42,7 +42,7 @@ printf '{"session_id":"s-1","model":{"display_name":"Opus 5.5"},"context_window"
 [ "$(cat "$T/state/claude-context/s-1" 2>/dev/null)" = 43 ] && ok "session_id があれば使用率を整数で書く" || ng "使用率の書き出し: $(cat "$T/state/claude-context/s-1" 2>/dev/null)"
 printf '{"session_id":"../x","context_window":{"used_percentage":50}}' | bash "$SL" >/dev/null
 [ ! -e "$T/state/x" ] && ok "session_id に / があれば書かない" || ng "session_id の / で外に書いた"
-case "$l1" in "$ORANGE$I_CLAUDE$RST Opus 5.5"*high*"$WHITE$I_OPENAI$RST gpt-6.1-sol"*xhigh*feature/x*) ok "1 行目は Claude・Codex・ブランチの順で、橙の Claude・白の Codex のアイコン付き" ;; *) ng "1 行目: $l1" ;; esac
+case "$l1" in "$ORANGE$I_CLAUDE$RST Opus 5.5"*high*"$WHITE$I_OPENAI$RST gpt-6.2-sol"*xhigh*feature/x*) ok "1 行目は Claude・Codex・ブランチの順で、橙の Claude・白の Codex のアイコン付き" ;; *) ng "1 行目: $l1" ;; esac
 case "$l1" in *other*) ng "Codex のモデルを表（profiles）から読んだ: $l1" ;; esac
 case "$l2" in *43%*62%*"$hm"*31%*) ok "2 行目にコンテキスト・5 時間とリセット時刻・週" ;; *) ng "2 行目: $l2" ;; esac
 mkdir -p "$T/fakebin"; printf '#!/bin/sh\nexit 1\n' > "$T/fakebin/mise"; chmod +x "$T/fakebin/mise"

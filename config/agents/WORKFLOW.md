@@ -12,20 +12,20 @@ flowchart LR
 
 | # | フェーズ | すること | 担当 | モデル | 人がすること |
 | -- | -- | -- | -- | -- | -- |
-| 0 | 準備（リポジトリごとに一度） | `integrate setup` で種類・最上位のブランチ・テストのコマンドを決める | メイン | Opus 5.5 high | 推測された設定を確かめる |
-| 1 | issue の作成と着手 | issue を作る。`/issue ARK-nn` で始め、In Progress にする | メイン | Opus 5.5 high | 作業を頼む |
-| 2 | 要件と受け入れ条件の合意 | 不明点を質問し、要件と受け入れ条件を issue の本文に書く | メイン | Opus 5.5 high | **案を 3 行で書く**（設計のある作業だけ。飛ばせる）。質問に答え、合意する |
-| 3 | ブランチと worktree | `feature/<作業内容>` を `.worktrees/` の下に作る | メイン | Opus 5.5 high | — |
-| 4 | 計画 | 計画書を書く | サブエージェント（plan） | opus・xhigh | — |
-| 5 | 計画のレビュー | `codex-review plan` を 1 回。「直す」を計画書に反映する | Codex | gpt-6.1-sol・xhigh | — |
-| 6 | 実装 | 計画のタスクごとに TDD でコミットする | サブエージェント（impl） | sonnet・high | — |
+| 0 | 準備（リポジトリごとに一度） | `integrate setup` で種類・最上位のブランチ・テストのコマンドを決める | メイン | opus・medium | 推測された設定を確かめる |
+| 1 | issue の作成と着手 | issue を作る。`/issue ARK-nn` で始め、In Progress にする | メイン | opus・medium | 作業を頼む |
+| 2 | 要件と受け入れ条件の合意 | 不明点を質問し、要件と受け入れ条件を issue の本文に書く | メイン | opus・medium | **案を 3 行で書く**（設計のある作業だけ。飛ばせる）。質問に答え、合意する |
+| 3 | ブランチと worktree | `feature/<作業内容>` を `.worktrees/` の下に作る | メイン | opus・medium | — |
+| 4 | 計画 | 計画書を書く | サブエージェント（plan） | opus・high | — |
+| 5 | 計画のレビュー | `codex-review plan` を 1 回。「直す」を計画書に反映する | Codex | gpt-6.2-sol・xhigh | — |
+| 6 | 実装 | 計画のタスクごとに TDD でコミットする | サブエージェント（impl） | sonnet・medium | — |
 | 7 | 検証 | 受け入れ条件を実際に動かして確かめる | 実装と別のサブエージェント（verify） | opus・high | — |
-| 8 | ブランチのレビュー | `codex-review branch` が PASS になるまで直す（2 往復まで） | Claude の別セッション（`claude -p`） | opus・xhigh（再レビューは high） | 2 往復で PASS しない・Claude の枠が切れたとき、進め方を決める |
-| 9 | 統合の前の記録 | `/wrap-up` で、分かったこと・決めたことを Linear などに振り分ける | メイン | Opus 5.5 high | — |
+| 8 | ブランチのレビュー | `codex-review branch` が PASS になるまで直す（2 往復まで） | Claude の別セッション（`claude -p`） | opus・high（再レビューは medium） | 2 往復で PASS しない・Claude の枠が切れたとき、進め方を決める |
+| 9 | 統合の前の記録 | `/wrap-up` で、分かったこと・決めたことを Linear などに振り分ける | メイン | opus・medium | — |
 | 10 | 統合 | `integrate` が関門を確かめて push する（チームの GitHub では PR を作る） | メイン（`integrate`） | — | チームの GitHub なら、PR をレビューしてマージする |
-| 11 | 統合の後 | `/wrap-up` をもう一度。Done にし、worktree と記憶を片づけ、次の作業を始める | メイン | Opus 5.5 high | — |
+| 11 | 統合の後 | `/wrap-up` をもう一度。Done にし、worktree と記憶を片づけ、次の作業を始める | メイン | opus・medium | — |
 
-- モデルは Claude Code のもの。pi の役とモデルは `config/pi/agents/` にある
+- モデルは Claude Code のもの。Claude の 5.6 は、公式が medium から始めるよう勧めるので、間違いが後の工程に響く所だけ high にする。pi の役とモデルは `config/pi/agents/` にある
 - チームの GitHub（kind が `pr`）では、10 で PR を作って次の issue へ進む。指摘と落ちた CI は Claude が読んで直し、11 はマージの後に行う。PR を出した後は rebase しない
 - Codex で作業するときは、同じ指示を読むがモデルの割り当ては使わない
 
@@ -36,7 +36,7 @@ flowchart LR
 - **計画の前に、自分の案を 3 行で書く**（データの形・境界・一番怖い失敗）。エージェントの案と違った所が、学ぶ所
 - **レビューの結果を読む前に、差分を読んで心配な点を 3 つ書く**（Neovim の `<leader>gb` で見て `<leader>an` で書く）。レビューが見つけて自分が見落とした種類を覚える
 - **`/grill`** で、統合の前に 3〜5 問の口頭試問を受ける。間違えた問いは tinymemory のカードになり、日を空けてまた出る
-- **同じ指摘が 2 回目なら、検査にする**。覚えておく量を減らす
+- **`reflect`** は、訂正や FAIL のたびにエージェントが自分で使う skill。失敗を検査や指示に変え、同じミスを減らす。人は、共通の指示への追記だけを決める
 
 ## 人だけができること
 

@@ -15,4 +15,4 @@
 | プラグインの宣言・permissions・`config/claude/README.md` の手順 | `LIVE=1 sh tests/acceptance/claude-config.sh` |
 | `windows/` | `pwsh -NoProfile -File windows/tests/run.ps1`（Windows だけ） |
 
-CI は `scripts/check`・`install-nosudo.sh`・mac への導入と Neovim・pi の検査・Windows の検査を走らせる（`LIVE=1` だけは無い）。手元で通せない検査は、統合の前に CI で通す。
+CI は `scripts/check`・`install-nosudo.sh`・mac への導入と Neovim・pi の検査・Windows の検査を走らせる（`LIVE=1` だけは無い）。手元で通せない検査は、統合の前に CI で通す。mac のランナーは待ちが長く、新しい push が前の実行を取り消すので、コミットはまとめて push し、mac が終わるまで次を push しない。
