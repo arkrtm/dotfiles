@@ -69,97 +69,6 @@ checksum_source = "mise-versions"
 url = "https://github.com/tmux/tmux-builds/releases/download/v3.7c/tmux-3.7c-macos-arm64.tar.gz"
 url_api = "https://api.github.com/repos/tmux/tmux-builds/releases/assets/528734861"
 
-[[tools."github:arkrtm/tinymemory"]]
-version = "0.2.0"
-backend = "github:arkrtm/tinymemory"
-specifiers = ["0.2.0"]
-
-[tools."github:arkrtm/tinymemory"."platforms.linux-arm64"]
-checksum = "sha256:4be6178d2f28d84ac212efb20fb9f88cea84317cb72b52138a228fa6ea1294fd"
-checksum_source = "mise-versions"
-url = "https://github.com/arkrtm/tinymemory/releases/download/v0.2.0/tinymemory-aarch64-unknown-linux-musl.tar.gz"
-url_api = "https://api.github.com/repos/arkrtm/tinymemory/releases/assets/720482283"
-
-[tools."github:arkrtm/tinymemory"."platforms.linux-x64"]
-checksum = "sha256:2fcf6ee1ad99ce4a8c26df3b040a00ac4563fc29e3e3bd7dbcc08f9bfef11e36"
-checksum_source = "mise-versions"
-url = "https://github.com/arkrtm/tinymemory/releases/download/v0.2.0/tinymemory-x86_64-unknown-linux-musl.tar.gz"
-url_api = "https://api.github.com/repos/arkrtm/tinymemory/releases/assets/720481802"
-
-[tools."github:arkrtm/tinymemory"."platforms.macos-arm64"]
-checksum = "sha256:837b2d05f2b8bea0b3d9deb7ce543aa02a13678013087f75361d973511c3f0d3"
-checksum_source = "mise-versions"
-url = "https://github.com/arkrtm/tinymemory/releases/download/v0.2.0/tinymemory-aarch64-apple-darwin.tar.gz"
-url_api = "https://api.github.com/repos/arkrtm/tinymemory/releases/assets/720482507"
-
-[tools."github:arkrtm/tinymemory"."platforms.windows-x64"]
-checksum = "sha256:0e90ca9db946df6497b694e8fa74d329c40d7eeb564b7f5c3448b73708a5a3a1"
-checksum_source = "mise-versions"
-url = "https://github.com/arkrtm/tinymemory/releases/download/v0.2.0/tinymemory-x86_64-pc-windows-msvc.zip"
-url_api = "https://api.github.com/repos/arkrtm/tinymemory/releases/assets/720483468"
-
-[[tools."github:earendil-works/pi"]]
-version = "1.11.0"
-backend = "github:earendil-works/pi"
-specifiers = ["1.11.0"]
-
-[tools."github:earendil-works/pi"."platforms.linux-arm64"]
-checksum = "sha256:d13dfb0ea87bbac2b740b7a290e44aeded314aef8376a709cb01254528186ca9"
-url = "https://github.com/earendil-works/pi/releases/download/v1.11.0/pi-linux-arm64.tar.gz"
-
-[tools."github:earendil-works/pi"."platforms.linux-x64"]
-checksum = "sha256:347e2f9f2a33eca08b60587e227ea9262772bf1f344708a9b7fc31f7d2bcb6ba"
-url = "https://github.com/earendil-works/pi/releases/download/v1.11.0/pi-linux-x64.tar.gz"
-
-[tools."github:earendil-works/pi"."platforms.macos-arm64"]
-checksum = "sha256:44628583b354ea6ed3652befc8fbedffdea637086cd845d2e10e8347f2436621"
-url = "https://github.com/earendil-works/pi/releases/download/v1.11.0/pi-darwin-arm64.tar.gz"
-
-[[tools."github:sxyazi/yazi"]]
-version = "26.9.1"
-backend = "github:sxyazi/yazi"
-specifiers = ["latest"]
-
-[tools."github:sxyazi/yazi".options]
-asset_pattern = "yazi-aarch64-unknown-linux-musl.zip"
-
-[tools."github:sxyazi/yazi"."platforms.linux-arm64"]
-checksum = "sha256:dd569daecaae914185f295634109295ccd25c1b42b02eb89a74f651970024f2e"
-checksum_source = "mise-versions"
-url = "https://github.com/sxyazi/yazi/releases/download/v26.9.1/yazi-aarch64-unknown-linux-musl.zip"
-url_api = "https://api.github.com/repos/sxyazi/yazi/releases/assets/539261411"
-
-[[tools."github:sxyazi/yazi"]]
-version = "26.9.1"
-backend = "github:sxyazi/yazi"
-specifiers = ["latest"]
-
-[tools."github:sxyazi/yazi".options]
-asset_pattern = "yazi-x86_64-unknown-linux-musl.zip"
-
-[tools."github:sxyazi/yazi"."platforms.linux-x64"]
-checksum = "sha256:9b9c39decccf8cb0ff53a7d637d38f8a79d93bbd0099f4ea9c619ef6bb392f5d"
-checksum_source = "mise-versions"
-url = "https://github.com/sxyazi/yazi/releases/download/v26.9.1/yazi-x86_64-unknown-linux-musl.zip"
-url_api = "https://api.github.com/repos/sxyazi/yazi/releases/assets/539261404"
-
-[[tools."github:sxyazi/yazi"]]
-version = "26.9.1"
-backend = "github:sxyazi/yazi"
-specifiers = ["latest"]
-
-[tools."github:sxyazi/yazi"."platforms.macos-arm64"]
-checksum = "sha256:3921182a21cceb0a505e5dac578e1487d48104caa5f114e9f8adf40b5a7289a9"
-checksum_source = "mise-versions"
-url = "https://github.com/sxyazi/yazi/releases/download/v26.9.1/yazi-aarch64-apple-darwin.zip"
-url_api = "https://api.github.com/repos/sxyazi/yazi/releases/assets/539261410"
-
-[tools."github:sxyazi/yazi"."platforms.windows-x64"]
-checksum = "sha256:7c033e5f2de6355fd03d865319053fc97db780275974ed17653c057f5d0f8d21"
-checksum_source = "mise-versions"
-url = "https://github.com/sxyazi/yazi/releases/download/v26.9.1/yazi-x86_64-pc-windows-msvc.zip"
-url_api = "https://api.github.com/repos/sxyazi/yazi/releases/assets/539261401"
-
 [[tools.ast-grep]]
 version = "0.51.4"
 backend = "aqua:ast-grep/ast-grep"
@@ -317,6 +226,93 @@ checksum = "sha256:98d0cfa794721665d7973dd728c78aff7bd836d58f10f6d7a03568eccb0a2
 url = "https://github.com/cli/cli/releases/download/v2.103.3/gh_2.103.3_windows_amd64.zip"
 url_api = "https://api.github.com/repos/cli/cli/releases/assets/679195750"
 provenance = "github-attestations"
+
+[[tools."github:arkrtm/tinymemory"]]
+version = "0.3.0"
+backend = "github:arkrtm/tinymemory"
+specifiers = ["0.3.0"]
+
+[tools."github:arkrtm/tinymemory"."platforms.linux-arm64"]
+checksum = "sha256:be58bf9360e186801eba0cff603e8d965776f430075ae09abcc4e587e2f79c2d"
+url = "https://github.com/arkrtm/tinymemory/releases/download/v0.3.0/tinymemory-aarch64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/arkrtm/tinymemory/releases/assets/930611617"
+
+[tools."github:arkrtm/tinymemory"."platforms.linux-x64"]
+checksum = "sha256:460f223da16acf8e3b88430f345ddcd2006c1ae3873c4a4f5527c06319be2335"
+url = "https://github.com/arkrtm/tinymemory/releases/download/v0.3.0/tinymemory-x86_64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/arkrtm/tinymemory/releases/assets/930610868"
+
+[tools."github:arkrtm/tinymemory"."platforms.macos-arm64"]
+checksum = "sha256:1c57d6b79c44a69ff0dd5ca9677b81ba0fc4d3b13dd45a57f237557e1880ecf0"
+url = "https://github.com/arkrtm/tinymemory/releases/download/v0.3.0/tinymemory-aarch64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/arkrtm/tinymemory/releases/assets/930654115"
+
+[tools."github:arkrtm/tinymemory"."platforms.windows-x64"]
+checksum = "sha256:38dfd341db10d243dd4865855e89f080a118bfcf4943cbcae8126603cada03de"
+url = "https://github.com/arkrtm/tinymemory/releases/download/v0.3.0/tinymemory-x86_64-pc-windows-msvc.zip"
+url_api = "https://api.github.com/repos/arkrtm/tinymemory/releases/assets/930615997"
+
+[[tools."github:earendil-works/pi"]]
+version = "1.11.0"
+backend = "github:earendil-works/pi"
+specifiers = ["1.11.0"]
+
+[tools."github:earendil-works/pi"."platforms.linux-arm64"]
+checksum = "sha256:d13dfb0ea87bbac2b740b7a290e44aeded314aef8376a709cb01254528186ca9"
+url = "https://github.com/earendil-works/pi/releases/download/v1.11.0/pi-linux-arm64.tar.gz"
+
+[tools."github:earendil-works/pi"."platforms.linux-x64"]
+checksum = "sha256:347e2f9f2a33eca08b60587e227ea9262772bf1f344708a9b7fc31f7d2bcb6ba"
+url = "https://github.com/earendil-works/pi/releases/download/v1.11.0/pi-linux-x64.tar.gz"
+
+[tools."github:earendil-works/pi"."platforms.macos-arm64"]
+checksum = "sha256:44628583b354ea6ed3652befc8fbedffdea637086cd845d2e10e8347f2436621"
+url = "https://github.com/earendil-works/pi/releases/download/v1.11.0/pi-darwin-arm64.tar.gz"
+
+[[tools."github:sxyazi/yazi"]]
+version = "26.9.1"
+backend = "github:sxyazi/yazi"
+specifiers = ["latest"]
+
+[tools."github:sxyazi/yazi".options]
+asset_pattern = "yazi-aarch64-unknown-linux-musl.zip"
+
+[tools."github:sxyazi/yazi"."platforms.linux-arm64"]
+checksum = "sha256:dd569daecaae914185f295634109295ccd25c1b42b02eb89a74f651970024f2e"
+checksum_source = "mise-versions"
+url = "https://github.com/sxyazi/yazi/releases/download/v26.9.1/yazi-aarch64-unknown-linux-musl.zip"
+url_api = "https://api.github.com/repos/sxyazi/yazi/releases/assets/539261411"
+
+[[tools."github:sxyazi/yazi"]]
+version = "26.9.1"
+backend = "github:sxyazi/yazi"
+specifiers = ["latest"]
+
+[tools."github:sxyazi/yazi".options]
+asset_pattern = "yazi-x86_64-unknown-linux-musl.zip"
+
+[tools."github:sxyazi/yazi"."platforms.linux-x64"]
+checksum = "sha256:9b9c39decccf8cb0ff53a7d637d38f8a79d93bbd0099f4ea9c619ef6bb392f5d"
+checksum_source = "mise-versions"
+url = "https://github.com/sxyazi/yazi/releases/download/v26.9.1/yazi-x86_64-unknown-linux-musl.zip"
+url_api = "https://api.github.com/repos/sxyazi/yazi/releases/assets/539261404"
+
+[[tools."github:sxyazi/yazi"]]
+version = "26.9.1"
+backend = "github:sxyazi/yazi"
+specifiers = ["latest"]
+
+[tools."github:sxyazi/yazi"."platforms.macos-arm64"]
+checksum = "sha256:3921182a21cceb0a505e5dac578e1487d48104caa5f114e9f8adf40b5a7289a9"
+checksum_source = "mise-versions"
+url = "https://github.com/sxyazi/yazi/releases/download/v26.9.1/yazi-aarch64-apple-darwin.zip"
+url_api = "https://api.github.com/repos/sxyazi/yazi/releases/assets/539261410"
+
+[tools."github:sxyazi/yazi"."platforms.windows-x64"]
+checksum = "sha256:7c033e5f2de6355fd03d865319053fc97db780275974ed17653c057f5d0f8d21"
+checksum_source = "mise-versions"
+url = "https://github.com/sxyazi/yazi/releases/download/v26.9.1/yazi-x86_64-pc-windows-msvc.zip"
+url_api = "https://api.github.com/repos/sxyazi/yazi/releases/assets/539261401"
 
 [[tools.gitleaks]]
 version = "8.30.1"
