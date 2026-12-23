@@ -3,7 +3,7 @@ name: verify
 description: 検証の役。受け入れ条件を実際に動かして確かめる
 model: openai-codex/gpt-6.2-sol
 thinking: high
-disallowed_tools: edit, write
+disallowed_tools: edit, write, ask_user_question
 prompt_mode: append
 ---
 

@@ -3,6 +3,7 @@ name: plan
 description: 設計・計画の役。要件と受け入れ条件から計画書を書く
 model: openai-codex/gpt-6.3-astra
 thinking: high
+disallowed_tools: ask_user_question
 prompt_mode: append
 ---
 

@@ -14,6 +14,10 @@ for (const [cmd, deny] of [
 	["integrate", false], ["integrate setup --show", false], ["gh pr view 1", false], ["grep -r 'git push' .", false],
 ]) eq(`止める=${deny}: ${JSON.stringify(cmd)}`, Boolean(g.deniedCommand(cmd)), deny);
 
+for (const [code, deny] of [
+	["os.system('git push')", true], ['subprocess.run(["git", "push", "origin"])', true], ["import x\nx.git(push=1)", false], ["print('explain git push')", false],
+]) eq(`code を止める=${deny}: ${code}`, Boolean(g.deniedCommand(g.commandsInCode(code))), deny);
+
 const h = homedir(), w = `${h}/w`;
 for (const d of [w, `${h}/.ssh`, `${h}/.config/gh`]) mkdirSync(d, { recursive: true });
 for (const f of [`${w}/.env`, `${w}/.env.example`, `${w}/a.pem`, `${h}/.ssh/id`, `${h}/.config/gh/hosts.yml`, `${w}/ok.txt`]) writeFileSync(f, "x");

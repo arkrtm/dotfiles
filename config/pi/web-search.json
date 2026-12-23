@@ -1,0 +1,8 @@
+{
+  "provider": "openai",
+  "webSearch": { "allowedProviders": ["openai"] },
+  "fetchRouting": { "providers": ["http"], "allowRemoteHostedProviders": false },
+  "workflow": "none",
+  "youtube": { "enabled": false },
+  "video": { "enabled": false }
+}

@@ -1,7 +1,7 @@
 // 本物の pi を RPC で動かし、偽のモデルのサーバーにつなぐ（ネットワーク無し・課金なし）。引数: 拡張を置いた HOME の作業ディレクトリ
-// 確かめること: 文脈が埋まったら要約を記憶に残して自分で続ける、git push を止める、許可していない提供元に送らない
-import { spawn } from "node:child_process";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+// 確かめること: 文脈を要約に替えて続ける、日本語で書き直させる、python、git push などを止める、許可していない提供元に送らない。PACKAGES=1 なら package も
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createInterface } from "node:readline";
 
@@ -11,13 +11,17 @@ const chk = (name, ok, more = "") => {
 	if (!ok) { fail = 1; console.log(`FAIL ${name} ${more}`); } else if (process.env.V) console.log(`ok   ${name}`);
 };
 const requests = []; // モデルに届いた会話（JSON の文字列）
+const judged = []; // 分類モデルに届いた会話
+const tools = []; // 最後の要求が持っていたツールの名前
 let reply; // (会話) => { text, tools: [[名前, 引数]], tokens }
 const server = createServer((req, res) => {
 	let body = "";
 	req.on("data", (d) => (body += d)).on("end", () => {
-		const text = JSON.stringify(JSON.parse(body).messages);
-		requests.push(text);
-		const r = reply(text) ?? {};
+		const json = JSON.parse(body), text = JSON.stringify(json.messages);
+		const gate = json.model === "gate"; // auto mode の分類モデル。0 だけが「通す」
+		(gate ? judged : requests).push(text);
+		if (!gate) tools.splice(0, tools.length, ...(json.tools ?? []).map((t) => t.function.name));
+		const r = gate ? { text: JSON.stringify(json.messages.slice(-2)).includes("DANGER") ? "?" : "0" } : (reply(text) ?? {});
 		const send = (delta, finish = null, usage) =>
 			res.write(`data: ${JSON.stringify({ id: "x", object: "chat.completion.chunk", created: 1, model: "mock", choices: [{ index: 0, delta, finish_reason: finish }], usage })}\n\n`);
 		res.writeHead(200, { "content-type": "text/event-stream" });
@@ -29,7 +33,7 @@ const server = createServer((req, res) => {
 	});
 });
 await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
-const provider = { baseUrl: `http://127.0.0.1:${server.address().port}/v1`, apiKey: "x", api: "openai-completions", models: [{ id: "mock", contextWindow: 100000, maxTokens: 1000 }] };
+const provider = { baseUrl: `http://127.0.0.1:${server.address().port}/v1`, apiKey: "x", api: "openai-completions", models: [["mock", 100000], ["wide", 400000], ["gate", 100000]].map(([id, contextWindow]) => ({ id, contextWindow, maxTokens: 1000 })) };
 writeFileSync(`${agent}/models.json`, JSON.stringify({ providers: { openai: provider, elsewhere: provider } }));
 
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -37,9 +41,9 @@ async function until(cond) {
 	for (let i = 0; i < 200; i++) { if (cond()) return true; await sleep(50); }
 	return false;
 }
-async function session(model, run) {
-	requests.length = 0;
-	const p = spawn("pi", ["--mode", "rpc", "--offline", "--no-mcp", "--model", model], { cwd, stdio: ["pipe", "pipe", "inherit"] });
+async function session(model, run, args = []) {
+	requests.length = judged.length = 0;
+	const p = spawn("pi", ["--mode", "rpc", "--offline", "--no-mcp", "--model", model, ...args], { cwd, stdio: ["pipe", "pipe", "inherit"] });
 	const events = [];
 	createInterface({ input: p.stdout }).on("line", (l) => events.push(JSON.parse(l)));
 	const send = (o) => p.stdin.write(`${JSON.stringify(o)}\n`);
@@ -69,6 +73,107 @@ for (const broken of [false, true]) {
 		else chk("compaction の要約を記憶に残す", s.includes("--type session") && s.includes("要約の本文"), why);
 	});
 	rmSync(failing, { force: true });
+}
+
+const results = (t) => JSON.parse(t).filter((m) => m.role === "tool").map((m) => (typeof m.content === "string" ? m.content : m.content.map((c) => c.text).join("")));
+
+// 区切りで、モデルが書いた要約に置き換えて続ける。120k を超えたら促す
+const own = "モデルが自分で書いた要約。".repeat(20);
+await session("openai/wide", async ({ send, settled }) => {
+	rmSync(saved, { force: true });
+	reply = (t) => {
+		if (t.includes(own)) return { text: "続きを終えた" };
+		if (requests.length === 1) return { tools: [["bash", { command: "echo OLD_$((40+2))" }]], tokens: 130000 };
+		if (requests.length === 2) return { tools: [["bash", { command: "echo x" }]], tokens: 131000 };
+		return { tools: [["compact", { summary: requests.length === 3 ? "短い" : own }]], tokens: 131000 };
+	};
+	send({ type: "prompt", message: "作業の依頼の原文" }); await settled();
+	const last = requests.at(-1), before = requests[3] ?? "", s = existsSync(saved) ? readFileSync(saved, "utf8") : "", why = JSON.stringify({ n: requests.length, last: last.slice(-900), s });
+	chk("120k を超えたら 1 回だけ促す", before.split("compact で要約に置き換える").length === 2, before.slice(-900));
+	chk("短すぎる要約は受け付けない", requests[3]?.includes("要約が短すぎる"), before.slice(-900));
+	chk("書いた要約に置き換えて、人の入力なしで続ける", last.includes(own) && !last.includes("OLD_42") && requests.length === 5, why);
+	chk("人の発言は原文のまま残し、セッションのファイルを示す", last.includes("作業の依頼の原文") && /\.jsonl を rg で探す/.test(last), why);
+	chk("書いた要約も記憶に 1 回残す", s.split("モデルが自分で書いた要約").length === 21, why);
+});
+
+// 日本語でない応答は 1 回だけ書き直させる
+await session("openai/mock", async ({ send, settled }) => {
+	const en = "I have finished the implementation and all of the tests are passing now, please review the change.";
+	reply = () => ({ text: en });
+	send({ type: "prompt", message: "報告して" }); await settled();
+	chk("英語の応答は 1 回だけ書き直させる", requests.length === 2 && requests[1].includes("日本語で書き直す"), JSON.stringify(requests).slice(-900));
+	reply = () => ({ text: "終わりました" });
+	send({ type: "prompt", message: "次" }); await settled(2);
+	chk("日本語の応答はそのまま終える", requests.length === 3, String(requests.length));
+});
+
+if (spawnSync("uv", ["--version"]).status === 0) await session("openai/mock", async ({ send, settled }) => {
+	const calls = [["x = 20\nx + 1"], ["import subprocess; subprocess.run(['echo', 'child'])\nprint(x + 2)"], ["1/0"], ["import time; time.sleep(60)", 1], ["'x' in globals()"], ["import os; os.system('git push')"]];
+	reply = (t) => { const c = calls[results(t).length]; return c ? { tools: [["python", { code: c[0], ...(c[1] ? { timeout: c[1] } : {}) }]] } : { text: "おわり" }; };
+	send({ type: "prompt", message: "計算して" }); await settled();
+	const r = results(requests.at(-1)), why = JSON.stringify(r);
+	chk("python: 最後の式の値を返す", r[0] === "21", why);
+	chk("python: 変数が残り、子の出力も順に混ざる", /child[^]*22/.test(r[1]), why);
+	chk("python: 例外を見せて続ける", /ZeroDivisionError/.test(r[2]), why);
+	chk("python: 時間切れで止め、次は新しい Python", /時間切れ/.test(r[3]) && r[4] === "False", why);
+	chk("python: guard が code も見る", /統合は integrate で行う/.test(r[5]), why);
+}); else console.log("省いた python ツールの検査（uv が無い）");
+
+await session("openai/mock", async ({ send, settled }) => {
+	const free = `${process.env.HOME}/free`; mkdirSync(free, { recursive: true });
+	reply = (t) => (results(t).length ? { text: "おわり" } : { tools: [["write", { path: `${free}/a.py`, content: "import os\n" }], ["write", { path: `${free}/a.txt`, content: "x" }]] });
+	send({ type: "prompt", message: "書いて" }); await settled();
+	const r = results(requests.at(-1));
+	chk(".py を書いた直後だけ ruff の指摘を足す", /F401/.test(r[0]) && !/ruff/.test(r[1]), JSON.stringify(r));
+});
+
+if (process.env.PACKAGES) {
+	// auto mode: 分類モデルが 0 と答えたものだけを実行し、答えを読めなければ止める
+	await session("openai/mock", async ({ send, settled }) => {
+		const calls = [["bash", { command: "echo SAFE_$((1+1))" }], ["bash", { command: "echo DANGER_$((1+1))" }], ["python", { code: "print('DANGER', 1+1)" }], ["bash", { command: "git status" }], ["codemode", { code: "text(await tools.bash({ command: 'echo DANGER_$((3+4))' }))" }], ["todo", { action: "create", subject: "やること" }]];
+		reply = (t) => { const c = calls[results(t).length]; return c ? { tools: [c] } : { text: "おわり" }; };
+		send({ type: "prompt", message: "動かして" }); await settled();
+		const r = results(requests.at(-1)), why = JSON.stringify(r);
+		for (const n of ["python", "compact", "web_search", "fetch_content", "ask_user_question", "todo", "Agent"]) chk(`ツールがある: ${n}`, tools.includes(n), tools.join(" "));
+		chk("使わないツールは出さない（文脈を食うので）", !tools.includes("SubagentWorkflow"), tools.join(" "));
+		chk("auto mode: 通ったものは動く", r[0]?.includes("SAFE_2"), why);
+		chk("auto mode: 通らなければ動かない", /blocked/.test(r[1]) && !r[1].includes("DANGER_2"), why);
+		chk("auto mode: python も見る", /blocked/.test(r[2]), why);
+		chk("auto mode: 読むだけのコマンドは判定に出さない", !/blocked/.test(r[3]) && judged.length === 4, `${judged.length} ${why}`);
+		chk("auto mode: codemode の中の呼び出しも見る", !r[4]?.includes("DANGER_7"), why);
+		chk("todo が動く", r[5]?.includes("やること"), why);
+		chk("判定の要求に、ほかの package の指示やツールが混ざらない", judged.length > 0 && !judged.some((t) => /ponytail/i.test(t)), judged[0]?.slice(0, 500));
+	}, ["--tools", "+codemode"]); // 実際には、MCP のサーバーがつながると pi が有効にする
+	await session("openai/mock", async ({ send, settled, events }) => {
+		const marks = ["pre", "out"].map((n) => `${process.env.HOME}/${n}-ran`);
+		const calls = [`rg --pre 'touch ${marks[0]}' x .`, `git status && git diff --output=${marks[1]}`];
+		reply = (t) => { const c = calls[results(t).length]; return c ? { tools: [["bash", { command: c }]] } : { text: "おわり" }; };
+		send({ type: "prompt", message: "探して" });
+		const asks = () => events.filter((e) => e.type === "extension_ui_request" && ["confirm", "select"].includes(e.method));
+		for (let i = 1; i <= calls.length; i++) { await until(() => asks().length >= i); if (asks()[i - 1]) send({ type: "extension_ui_response", id: asks()[i - 1].id, cancelled: true }); }
+		await settled();
+		chk("auto mode: 読むだけに見えて実行・書き込みのできる引数は、人に聞く", asks().length === calls.length && !marks.some(existsSync), JSON.stringify([asks(), results(requests.at(-1))]));
+	});
+	await session("openai/mock", async ({ send }) => {
+		reply = (t) => {
+			if (t.includes("調べるだけで、何も変えない")) return results(t).length ? { text: `子の結果 ${results(t)[0]}` } : { tools: [["bash", { command: "echo DANGER_$((5+5))" }]] };
+			return results(t).length ? { text: "おわり" } : { tools: [["Agent", { subagent_type: "explore", description: "調べる", prompt: "調べて" }]] };
+		};
+		send({ type: "prompt", message: "任せて" }); // 子は裏で動き、終わると知らせが届く
+		const heard = () => requests.find((t) => t.includes("子の結果") && !t.includes("調べるだけで、何も変えない"));
+		await until(heard);
+		const r = heard() ?? requests.at(-1);
+		chk("サブエージェントでも auto mode が止める", /子の結果/.test(r) && /blocked/.test(r) && !r.includes("DANGER_10"), r.slice(-900));
+	});
+	await session("openai/mock", async ({ send, settled, events }) => {
+		reply = (t) => (results(t).length ? { text: "おわり" } : { tools: [["ask_user_question", { questions: [{ question: "どちらにする?", header: "方針", options: [{ label: "甲案", description: "a" }, { label: "乙案", description: "b" }] }] }]] });
+		send({ type: "prompt", message: "聞いて" });
+		await until(() => events.some((e) => e.type === "extension_ui_request" && e.method === "select"));
+		const q = events.find((e) => e.type === "extension_ui_request" && e.method === "select");
+		if (q) send({ type: "extension_ui_response", id: q.id, value: q.options.find((o) => JSON.stringify(o).includes("乙案")) });
+		await settled();
+		chk("質問: スマホ（RPC）でも選択肢で答えられる", results(requests.at(-1)).join("").includes("乙案"), JSON.stringify([q, requests.at(-1).slice(-600)]));
+	});
 }
 
 await session("openai/mock", async ({ send, settled }) => {

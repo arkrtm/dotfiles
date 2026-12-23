@@ -4,7 +4,7 @@ description: 広い検索の役。読むだけで、場所と要点を返す
 model: openai-codex/gpt-6-luna
 thinking: medium
 tools: read, grep, find, ls, bash
-extensions: [guard]
+extensions: [guard, pi-automode]
 prompt_mode: append
 ---
 

@@ -11,7 +11,7 @@
 | -- | -- |
 | `install.sh`・`setup/`・`dotfiles.toml`・shell・mise | `sh tests/install-nosudo.sh`（docker が要る） |
 | `config/nvim` | `sh tests/nvim.sh` |
-| `config/pi/extensions` | `sh tests/acceptance/pi.sh`（pi のある端末で） |
+| `config/pi` | `PACKAGES=1 sh tests/acceptance/pi.sh`（pi のある端末で） |
 | プラグインの宣言・permissions・`config/claude/README.md` の手順 | `LIVE=1 sh tests/acceptance/claude-config.sh` |
 | `windows/` | `pwsh -NoProfile -File windows/tests/run.ps1`（Windows だけ） |
 

@@ -3,6 +3,7 @@ name: impl
 description: 実装の役。計画のタスクを 1 つ、TDD で実装してコミットする
 model: openai-codex/gpt-6.1-terra
 thinking: high
+disallowed_tools: ask_user_question
 prompt_mode: append
 ---
 

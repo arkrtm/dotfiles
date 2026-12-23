@@ -3,10 +3,24 @@
 [pi](https://pi.dev) は主に使うコーディングエージェント。Claude Code と同じ指示・skill・記憶で動く。
 
 - `settings.json` はリンクせず結合する（pi も書き込むため）。ここにあるキーは `install.sh` のたびにここの値に戻る。package の版もここで固定する
-- `extensions/` の拡張は 1 つずつ `dotfiles.toml` でリンクする（herdr が同じ場所に自分のファイルを書くため）。変えたら `sh tests/acceptance/pi.sh`
-  - `remember.ts`: 文脈が埋まると pi が自分で要約に替えて作業を続けるので（herdr の外でもスマホからでも）、その要約を tinymemory にも残す。GPT は入力が 272k トークンを超えると単価が上がるので、窓が 500k のモデルは 240k で要約する（`settings.json` の `compaction`）。すぐ空けたければ `/compact`
-  - `guard.ts`: 直接の push、秘密のファイル、**許可していない提供元のモデル**（`ALLOWED_PROVIDERS`）を止める。サブエージェントにも効く
-  - `status.ts`: tmux のウィンドウ名に状態を出す
+- `extensions/` の拡張は 1 つずつ `dotfiles.toml` でリンクする（herdr が同じ場所に自分のファイルを書くため）
+- 変えたら `PACKAGES=1 sh tests/acceptance/pi.sh`（本物の package も入れて、偽のモデルで動かす。課金なし）
+
+| したいこと | 使うもの |
+| -- | -- |
+| 実行の前の安全の確認 | `pi-automode`（Claude Code の auto mode に当たる。規則 → `gpt-6-luna` の判定 → 答えを読めなければ止める）と `guard.ts`（push・秘密のファイル・**許可していない提供元のモデル**を必ず止める） |
+| 文脈を軽く保つ | `context.ts`: 区切りでモデルが自分の要約に置き換えて続ける（`compact`）。使わなくても、埋まれば pi が要約する。要約は tinymemory にも残る。内訳は `/context` |
+| サブエージェント | `pi-subagents` と `agents/` の 4 つの役 |
+| web の検索と取得 | `pi-web-access`。検索は OpenAI だけ、取得はこの端末から直接（`web-search.json`） |
+| 質問・TODO | `ask_user_question`（スマホでも選べる）・`todo`（`/todos`） |
+| 脇道の質問 | `/btw 質問`（会話に残さない） |
+| Python | `python.ts`: 変数の残る Python と、`.py` を直した直後の `ruff` |
+| 日本語 | `japanese.ts`: 日本語でない応答を書き直させる |
+| 開発の流れ・簡潔さ・記憶 | superpowers・ponytail・`pi-tinymemory` |
+
+- auto mode に止められた操作を通すには、普通の発言で「〜してよい」と伝える（質問の選択肢への答えは許可に数えない）。判定なしで通すコマンドと、必ず聞くコマンドは `automode.json`
+- GPT は入力が 272k トークンを超えると単価が上がるので、窓が 500k のモデルは 240k で要約する（`settings.json` の `compaction`）
+- 検索の package には中国の提供元も入っている。`allowedProviders` を広げない
 
 ## 新しい端末
 
@@ -37,5 +51,5 @@ paseo daemon pair --relay      # 中継を有効にし、QR コードを出す�
 
 ## 限界
 
-- pi には承認の確認が無く、起動した人の権限で動く。guard は抑止で、隔離ではない（別名やスクリプトの中のコマンドは見えない）
+- pi は起動した人の権限で動く。auto mode と guard は抑止で、隔離ではない（スクリプトの中のコマンドは見えない）。分類モデルは間違えることがあり、判定のたびに ChatGPT の枠を少し使う
 - Windows には置かない

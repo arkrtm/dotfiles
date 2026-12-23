@@ -2,7 +2,7 @@
 # pi の設定と拡張の受け入れ検査:
 # - config/pi の JSON が読め、パッケージの版が固定され、役の名前とモデルが揃い、モデルの提供元が guard.ts の許可の中にある
 # - guard.ts の判定（tests/pi/guard.mjs。node だけで動く）
-# - 本物の pi を RPC で偽のモデルのサーバーにつなぎ、compaction・guard の振る舞いを見る（tests/pi/rpc.mjs。pi が無ければ省く）
+# - 本物の pi を RPC で偽のモデルのサーバーにつなぎ、自作の拡張と（PACKAGES=1 なら）package の振る舞いを見る（tests/pi/rpc.mjs。pi が無ければ省く）
 #   sh tests/acceptance/pi.sh      失敗した項目と要約だけ
 #   V=1 sh tests/acceptance/pi.sh  通った項目も
 set -u
@@ -21,11 +21,12 @@ trap 'exit 1' HUP INT TERM
 T="$(trap '' HUP INT TERM; mktemp -d)"
 export TMPDIR="$T" # npm で入れた pi は、一時ディレクトリの直下にキャッシュを残す
 
-for f in settings mcp subagents; do chk "$f.json は JSON として読める" jq -e . "$P/$f.json" >/dev/null; done
+for f in settings mcp subagents automode web-search; do chk "$f.json は JSON として読める" jq -e . "$P/$f.json" >/dev/null; done
 loose="$(jq -r '.packages[] | if type == "object" then .source else . end | select(test("^npm:.+@[0-9]+\\.[0-9]+\\.[0-9]+$|^git:.+@v[0-9.]+$") | not)' "$P/settings.json")"
 chk "パッケージの版はすべて固定（${loose:-固定でないもの無し}）" test -z "$loose"
 allowed="$(sed -n 's/^export const ALLOWED_PROVIDERS = \[\(.*\)\];$/\1/p' "$P/extensions/guard.ts" | tr -d '",')"
-for m in $(jq -r '.defaultProvider + "/", .enabledModels[]' "$P/settings.json") $(sed -n 's/^model: //p' "$P"/agents/*.md); do
+chk "web の検索は OpenAI だけ（中国の提供元も入っている package なので）" jq -e '.provider == "openai" and .webSearch.allowedProviders == ["openai"] and .fetchRouting == {providers: ["http"], allowRemoteHostedProviders: false}' "$P/web-search.json" >/dev/null
+for m in $(jq -r '.defaultProvider + "/", .enabledModels[]' "$P/settings.json") $(jq -r .autoMode.classifierModel "$P/automode.json") $(sed -n 's/^model: //p' "$P"/agents/*.md); do
   case " $allowed " in *" ${m%%/*} "*) ok "提供元は許可の中: $m" ;; *) ng "提供元が guard.ts の許可に無い: $m" ;; esac
 done
 v="$(sed -n 's|^"github:earendil-works/pi" = { version = "\([0-9.]*\)".*|\1|p' "$ROOT/config/mise/config.toml")"
@@ -46,7 +47,7 @@ if command -v pi >/dev/null 2>&1 && command -v node >/dev/null 2>&1; then
   mkdir "$T/pihome"
   printf '%s' '{"openai-codex":{"type":"oauth","access":"x","refresh":"x","expires":9999999999999}}' > "$T/pihome/auth.json"
   HOME="$T" PI_CODING_AGENT_DIR="$T/pihome" PI_OFFLINE=1 pi --list-models gpt 2>&1 | awk '{ print $1 "/" $2, $3 }' > "$T/models"
-  for m in $(jq -r '.defaultProvider + "/" + .defaultModel, .enabledModels[]' "$P/settings.json") $(sed -n 's/^model: //p' "$P"/agents/*.md); do
+  for m in $(jq -r '.defaultProvider + "/" + .defaultModel, .enabledModels[]' "$P/settings.json") $(jq -r .autoMode.classifierModel "$P/automode.json") $(sed -n 's/^model: //p' "$P"/agents/*.md); do
     chk "pi が知っているモデル: $m" grep -q "^$m " "$T/models"
   done
   for m in $(jq -r '.compaction.modelOverrides | keys[]' "$P/settings.json"); do
@@ -54,8 +55,20 @@ if command -v pi >/dev/null 2>&1 && command -v node >/dev/null 2>&1; then
   done
   H="$T/h"; A="$H/.pi/agent"; mkdir -p "$A/extensions" "$H/bin" "$H/repo"
   ln -s "$P"/extensions/*.ts "$A/extensions/"; ln -s "$P/agents" "$A/agents"
-  jq '.packages = []' "$P/settings.json" > "$A/settings.json" # パッケージの取得はしない（ネットワーク無し）
-  ln -s "$ROOT/bin/integrate-hook" "$ROOT/bin/integrate" "$H/bin/"
+  jq '.packages = [] | del(.enabledModels)' "$P/settings.json" > "$A/settings.json" # パッケージの取得はしない（ネットワーク無し）
+  ln -s "$ROOT/bin/integrate-hook" "$ROOT/bin/integrate" "$ROOT/bin/japanese-check" "$H/bin/"
+  printf '#!/bin/sh\necho "a.py:1:1: F401 unused"; exit 1\n' > "$H/bin/ruff"; chmod +x "$H/bin/ruff"
+  # PACKAGES=1: 本物の package（npm と GitHub から取る）も入れて、一緒に動くことと auto mode の判定を見る。CI が使う
+  if [ -n "${PACKAGES:-}" ]; then
+    mkdir -p "$A/extensions/pi-automode"; ln -s "$P/web-search.json" "$P/subagents.json" "$A/"
+    jq '.autoMode.classifierModel = "openai/gate"' "$P/automode.json" > "$A/extensions/pi-automode/config.json"
+    jq 'del(.enabledModels)' "$P/settings.json" > "$A/settings.json"; sed 's|^model: .*|model: openai/mock|' "$P/agents/explore.md" > "$T/explore.md"
+    rm "$A/agents"; mkdir "$A/agents"; mv "$T/explore.md" "$A/agents/"
+    for p in $(jq -r '.packages[] | if type == "object" then .source else . end' "$P/settings.json"); do
+      chk "package を取得できる: $p" sh -c 'cd "$1" && HOME="$1" pi install "$2" >"$1/log" 2>&1 || { cat "$1/log"; exit 1; }' _ "$H" "$p"
+    done
+  else skip "package を入れた pi の検査（PACKAGES=1 で動かす。ネットワークが要る）"
+  fi
   # 偽の tinymemory: 引数と標準入力を saved に残す。save-fails があれば失敗する
   cat > "$H/bin/tinymemory" <<'SH'
 #!/bin/sh

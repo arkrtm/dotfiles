@@ -27,12 +27,12 @@
 この指示は Claude Code・pi・Codex の共通（dotfiles の `config/agents/AGENTS.md`）。以下は Claude Code の書き方で記す。pi と Codex での読み替え:
 
 - skill の呼び出し: CC は `/issue`、pi は `/skill:issue`、Codex は `$issue`
-- 選択肢での質問: CC は AskUserQuestion、pi と Codex は選択肢に番号を付けて尋ねる
-- 会話の区切り: CC は `/clear`（herdr か tmux の中では handoff skill で自分で clear して続ける。外では `/clear` の後に「続けて」）、pi は何もしない（埋まれば自分で要約に替えて続ける）、Codex は `/new`
+- 選択肢での質問: CC は AskUserQuestion、pi は ask_user_question、Codex は選択肢に番号を付けて尋ねる
+- 会話の区切り: CC は `/clear`（herdr か tmux の中では handoff skill で自分で clear して続ける。外では `/clear` の後に「続けて」）、pi は区切りで compact ツールを使い、そのまま続ける、Codex は `/new`
 
 ## 規約
 
-- 応答は日本語
+- 応答は必ず日本語。途中の短い報告・質問・要約も、英語の skill や出力を読んだ後も変えない（コード・コマンド・固有名はそのまま）
 - Python は `uv` で実行・管理する（`uv run`・`uv add`）
 - ファイルは今の内容を読んでから編集・実行する（思い込みで変更しない）
 - 長期記憶は tinymemory（全ツール共通）。作業の節目（タスクの完了、大きな寄り道の前、文脈が埋まる前）には頼まれなくても remember skill で保存する。issue の作業中の保存は中継の記憶: `--tags relay` を付け、タイトルを `ARK-nn` で始める（片づけは統合の後の `/wrap-up`）。セッション開始時の記憶ブロックが整理を促したら、ほかの作業の前に dream skill を実行する

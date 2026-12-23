@@ -30,6 +30,11 @@ export function deniedCommand(command: string): string | undefined {
 	return DENY.find(([re]) => re.test(command))?.[1];
 }
 
+/** Python の文字列に書いたコマンドも、コマンドの位置として見る: os.system('git push')・["git", "push"] */
+export function commandsInCode(code: string): string {
+	return code.replace(/['"]\s*,\s*['"]/g, " ").replace(/['"]+/g, "\n");
+}
+
 export function toPath(p: string, cwd: string): string {
 	const abs = resolve(cwd, p.replace(/^@/, "").replace(/^(~|\$HOME|\$\{HOME\})(?=\/|$)/, homedir()));
 	try {
@@ -90,11 +95,12 @@ export default function guard(pi: ExtensionAPI) {
 	});
 
 	pi.on("tool_call", (event, ctx) => {
-		const input = event.input as { command?: unknown; path?: unknown };
-		if (typeof input.command === "string") {
-			const reason = deniedCommand(input.command);
+		const input = event.input as { command?: unknown; code?: unknown; path?: unknown };
+		const command = typeof input.code === "string" ? commandsInCode(input.code) : input.command; // code は python と codemode
+		if (typeof command === "string") {
+			const reason = deniedCommand(command);
 			if (reason) return { block: true, reason };
-			const secret = secretInCommand(input.command, ctx.cwd);
+			const secret = secretInCommand(command, ctx.cwd);
 			if (secret) return { block: true, reason: `秘密のファイルなので使わない: ${secret}` };
 		}
 		if (typeof input.path !== "string") return;
