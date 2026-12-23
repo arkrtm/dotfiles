@@ -60,7 +60,7 @@ case "${1:-}" in
       elif printf '%s\n' "$old" | grep -qx "$h" && git cat-file -e "$h^{commit}" 2>/dev/null; then w=rebased
       else continue; fi
       # 最後の行が VERDICT でない結果（空・途中で終わった本文）は前回にしない。読めない結果は止まる
-      last="$(tail -n 1 -- "$f")" || { echo "前回のレビューの結果（$f）を読めないので、レビューしません" >&2; exit 1; }
+      last="$(tail -n 1 -- "$f")" || { echo "前回のレビューの結果（${f}）を読めないので、レビューしません" >&2; exit 1; }
       case "$last" in "VERDICT: PASS"|"VERDICT: FAIL") ;; *) continue ;; esac
       if [ "$last" = "VERDICT: PASS" ] && [ -n "$id" ] && [ "$(diffid "$pf" "$h")" = "$id" ]; then
         prev="$f"; phead="$h"; how=same
@@ -70,12 +70,12 @@ case "${1:-}" in
     done
     if [ "$how" = same ]; then
       { echo "差分の中身が、レビュー済みのコミット $phead と同じ（rebase か取り込みだけ）なので、その結果を使う"; echo; cat -- "$prev"; } > "$tmp" ||
-        { echo "前回のレビューの結果（$prev）を読めないので、レビューしません" >&2; exit 1; }
+        { echo "前回のレビューの結果（${prev}）を読めないので、レビューしません" >&2; exit 1; }
       cat "$tmp"; mv "$tmp" "$out"; exit 0
     fi
     if [ -n "$prev" ]; then
       # 前回の本文はここで読んで渡す（Claude に読みに行かせると、読めなかった結果が次の回の前回になり、直っていない指摘が消える）
-      pbody="$(cat -- "$prev")" || { echo "前回のレビューの結果（$prev）を読めないので、レビューしません" >&2; exit 1; }
+      pbody="$(cat -- "$prev")" || { echo "前回のレビューの結果（${prev}）を読めないので、レビューしません" >&2; exit 1; }
       effort=medium
       range="git diff $phead...$head"
       rdiff=""
@@ -91,7 +91,7 @@ case "${1:-}" in
 前のコミットに対応しないコミットの中身:
 $(git show --no-color $added)" || { echo "git show が失敗したので、レビューしません" >&2; exit 1; }
         rdiff="
-git range-diff $pfrom..$phead $from..$head（ここから）
+git range-diff $pfrom..$phead $from..${head}（ここから）
 $rdiff
 git range-diff（ここまで）"
       fi
@@ -101,7 +101,7 @@ $pbody
 前回の結果（ここまで）$rdiff
 見るのは次の 2 つだけです: (a) 前回の「直す」の指摘が、$range の修正で直っているか (b) その修正が新しい「直す」に当たる問題を入れていないか。修正の差分の外を新しく探さないでください。前回の結果に「直す」と「参考」の分けが無ければ、前回の指摘をすべて下の規則で仕分け直してから (a) を確かめてください。直っていない前回の「直す」は、今回の「直す」にもう一度書いてください。${rule}最後の行には、「直す」の指摘が残っていなければ「VERDICT: PASS」、あれば「VERDICT: FAIL」とだけ書いてください。"
     else
-      prompt="厳しいレビュアーとして、git diff $from...$head（$base との差分）の変更をレビューしてください。バグ、壊れやすい箇所、不要な複雑さ、テストの不足を、重要度順にファイルと行を添えて挙げてください。
+      prompt="厳しいレビュアーとして、git diff $from...${head}（$base との差分）の変更をレビューしてください。バグ、壊れやすい箇所、不要な複雑さ、テストの不足を、重要度順にファイルと行を添えて挙げてください。
 テストを削除・無効化して検査を通していないかも確かめてください。${rule}${all}最後の行には、「直す」の指摘がなければ「VERDICT: PASS」、あれば「VERDICT: FAIL」とだけ書いてください。"
     fi ;;
   *) usage ;;
@@ -128,7 +128,7 @@ printf '%s\n' "まずリポジトリの CLAUDE.md と AGENTS.md（あれば）�
   CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 claude -p --model opus --effort $effort --tools Bash,Read,Grep,Glob --permission-mode dontAsk \
     --restricted --strict-mcp-config --disable-slash-commands --no-session-persistence > "$tmp" || rc=$?
 cat "$tmp"
-[ "$rc" = 0 ] || stop "Claude のレビューが失敗した（rc=$rc）: $(tail -n 1 "$tmp" | cut -c 1-200)。枠が切れたなら、戻ってからやり直す"
+[ "$rc" = 0 ] || stop "Claude のレビューが失敗した（rc=${rc}）: $(tail -n 1 "$tmp" | cut -c 1-200)。枠が切れたなら、戻ってからやり直す"
 # 途中で終わった本文（枠切れの知らせなど）を結果にしない
 case "$(tail -n 1 "$tmp")" in
   "VERDICT: PASS"|"VERDICT: FAIL") ;;

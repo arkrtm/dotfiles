@@ -90,7 +90,7 @@ refused() {
   m0="$(git -C "$BARE" rev-parse "$B")"; n0="$(logn)"
   integrate "$@" >/dev/null 2>"$T/err"; rc=$?
   [ "$rc" = 1 ] && [ "$(logn)" -gt "$n0" ] && [ "$(git -C "$BARE" rev-parse "$B")" = "$m0" ] \
-    && ok "統合しない: $name" || ng "統合しない: $name（rc=$rc $(cat "$T/err")）"
+    && ok "統合しない: $name" || ng "統合しない: ${name}（rc=$rc $(cat "$T/err")）"
 }
 # early <名前> [integrate の引数]: refused に加えて、テスト（scripts/check）を実行する前に止まる
 early() {
@@ -110,7 +110,7 @@ accepted() {
   name="$1"; shift
   integrate "$@" >/dev/null 2>"$T/err"; rc=$?
   [ "$rc" = 0 ] && [ "$(git -C "$BARE" rev-parse "$B")" = "$(git rev-parse HEAD)" ] \
-    && ok "統合する: $name" || ng "統合する: $name（rc=$rc $(cat "$T/err")）"
+    && ok "統合する: $name" || ng "統合する: ${name}（rc=$rc $(cat "$T/err")）"
 }
 
 # advance <ファイル> [行] [ブランチ]: 別のクローンから bare の <ブランチ>（既定 <base>）のファイルに行（既定 2）を足して push する（a は feature/x の a の 1 と衝突する）

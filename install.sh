@@ -30,7 +30,7 @@ install_mise() {
   new="$HOME/.local/bin/.mise.new"
   curl -fsSL "https://github.com/jdx/mise/releases/download/$MISE_VERSION/mise-$MISE_VERSION-$p" -o "$new" || { rm -f "$new"; return 1; }
   got="$( (sha256sum "$new" 2>/dev/null || shasum -a 256 "$new") | cut -d ' ' -f 1)"
-  [ "$got" = "$sum" ] || { rm -f "$new"; echo "install.sh: mise の sha256 が合わない（$got）" >&2; return 1; }
+  [ "$got" = "$sum" ] || { rm -f "$new"; echo "install.sh: mise の sha256 が合わない（${got}）" >&2; return 1; }
   chmod 755 "$new" && mv "$new" "$HOME/.local/bin/mise"
 }
 # DOTFILES_MISE を渡すと（検査の一時ホーム）、その mise を使って入れない

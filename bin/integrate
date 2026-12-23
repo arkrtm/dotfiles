@@ -123,7 +123,7 @@ setup() {
     # 人だけが上書きできる保証ではない
     [ -t 0 ] && [ -t 1 ] || { echo "上書き（--force）は人が端末から行う" >&2; exit 2; }
   elif [ -e "$f" ]; then
-    echo "設定が既にある（$f）。上書きは人が端末から integrate setup --force" >&2; exit 1
+    echo "設定が既にある（${f}）。上書きは人が端末から integrate setup --force" >&2; exit 1
   fi
   if [ -z "$s_kind" ] || [ -z "$s_base" ] || [ -z "$s_test" ]; then
     g_kind="$(guess_kind)" g_base="$(guess_base)" g_test="$(guess_test)"
@@ -147,14 +147,14 @@ setup() {
     [ -n "$s_base" ] || s_base="$(ask base "$g_base")"
     [ -n "$s_test" ] || s_test="$(ask test "$g_test")"
   fi
-  mkdir -p "$(dirname "$f")" || { echo "設定を書けない（$f）" >&2; exit 1; }
+  mkdir -p "$(dirname "$f")" || { echo "設定を書けない（${f}）" >&2; exit 1; }
   body="$(printf 'kind=%s\nbase=%s\ntest=%s\nremote=%s' "$s_kind" "$s_base" "$s_test" "$remote")"
   if [ -n "$force" ]; then
-    { printf '%s\n' "$body" > "$f.tmp.$$" && mv -f "$f.tmp.$$" "$f"; } 2>/dev/null || { rm -f "$f.tmp.$$"; echo "設定を書けない（$f）" >&2; exit 1; }
+    { printf '%s\n' "$body" > "$f.tmp.$$" && mv -f "$f.tmp.$$" "$f"; } 2>/dev/null || { rm -f "$f.tmp.$$"; echo "設定を書けない（${f}）" >&2; exit 1; }
   else
     # 新規は排他的に作る（同時に setup しても書けるのは 1 つ）
     if ! (set -C; printf '%s\n' "$body" > "$f") 2>/dev/null; then
-      [ -e "$f" ] && echo "設定が既にある（$f）" >&2 || echo "設定を書けない（$f）" >&2
+      [ -e "$f" ] && echo "設定が既にある（${f}）" >&2 || echo "設定を書けない（${f}）" >&2
       exit 1
     fi
   fi
@@ -180,7 +180,7 @@ rc=0; conf_load || rc=$?
 [ "$rc" != 1 ] || fail "このリポジトリの設定が無い。integrate setup で種類・最上位のブランチ・テストを決める"
 [ "$rc" = 0 ] || fail "設定が壊れている: $(conf_path)。人が integrate setup --force で作り直す"
 remote="$(remote_id)"
-[ "$conf_remote" = "$remote" ] || fail "設定の remote（$conf_remote）が origin（$remote）と違う"
+[ "$conf_remote" = "$remote" ] || fail "設定の remote（${conf_remote}）が origin（${remote}）と違う"
 base="$conf_base"
 
 branch="$(git branch --show-current)"
@@ -191,7 +191,7 @@ git fetch -q origin || fail "origin から fetch できない"
 # kind=pr でチームが PR のブランチを進めた（Update branch・直接のコミット）なら push は早送りでなくなるので、テストより先に止めて取り込みを案内する。
 # base の関門より先に見る（Update branch なら、PR のブランチの取り込みで base も含む）
 if [ "$conf_kind" = pr ] && pr_tip="$(git rev-parse -q --verify "refs/remotes/origin/$branch^{commit}")"; then
-  git merge-base --is-ancestor "$pr_tip" "$head" || fail "PR のブランチ（origin/$branch）が進んでいる（Update branch・直接のコミット）。git merge origin/$branch で取り込み、レビューからやり直す"
+  git merge-base --is-ancestor "$pr_tip" "$head" || fail "PR のブランチ（origin/${branch}）が進んでいる（Update branch・直接のコミット）。git merge origin/$branch で取り込み、レビューからやり直す"
 fi
 from="$(git rev-parse -q --verify "origin/$base^{commit}")" || fail "origin/$base が無い"
 # PR を出した後のブランチは rebase すると push が早送りでなくなり、強制 push はしないので、kind=pr では取り込み（merge）を案内する
@@ -248,7 +248,7 @@ rc=0
 case "$rc" in
   0) fail "Linear の issue 番号がブランチ名・コミットメッセージ・差分にある（上の行）。番号でなく理由の文を書き、含むコミットを作り直す" ;;
   1) ;;
-  *) fail "issue 番号の検査が失敗した（rc=$rc）" ;;
+  *) fail "issue 番号の検査が失敗した（rc=${rc}）" ;;
 esac
 
 # 4. 秘密（gitleaks）: このブランチのコミットだけを見る（main に前からある秘密では止めない）。後のコミットで消しても履歴ごと push されるので止める。
@@ -265,7 +265,7 @@ fi
 # 5. テスト（設定の test）。安い関門を先に、遅いテストは最後に（テストの前に止まれば、待たずに理由が分かる）
 if ! out="$(sh -c "$conf_test" 2>&1)"; then
   printf '%s\n' "$out" | tail -n 40 >&2
-  fail "テスト（$conf_test）が通らない"
+  fail "テスト（${conf_test}）が通らない"
 fi
 
 # テストとレビューをしたコミットのままか
@@ -287,4 +287,4 @@ repo="$(github_repo)"
 git push -q origin "$head:refs/heads/$branch" || fail "ブランチを push できない"
 url="$(gh pr list --repo "github.com/$repo" --head "$branch" --base "$base" --state open --json url -q '.[].url' | head -n 1)" || fail "PR を調べられない"
 [ -n "$url" ] || url="$(gh pr create --repo "github.com/$repo" --fill --base "$base" --head "$branch")" || fail "PR を作れない"
-echo "PR: $url（マージはチーム）"
+echo "PR: ${url}（マージはチーム）"

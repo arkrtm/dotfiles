@@ -87,7 +87,7 @@ grep -q '署名' "$ROOT/config/agents/AGENTS.md" && ng "AGENTS.md に署名の�
 grep -q 'hooksPath = ~/.config/git/hooks-nosign' "$ROOT/config/git/README.md" && ok "config/git/README.md に業務サーバーの hooksPath の手順がある" || ng "config/git/README.md に業務サーバーの hooksPath の手順が無い"
 nosign="$(grep -F '`config/git/hooks-nosign/`' "$ROOT/config/git/README.md" || true)"
 for w in 'Co-Authored-By' 'noreply@anthropic.com' 'noreply@openai.com' 'Claude-Session:' 'Generated with Claude Code' 'Generated with Codex' 'https://claude.ai/code/session_'; do
-  case "$nosign" in *"$w"*) ok "config/git/README.md のフックの説明に「$w」がある" ;; *) ng "config/git/README.md のフックの説明に「$w」が無い" ;; esac
+  case "$nosign" in *"$w"*) ok "config/git/README.md のフックの説明に「${w}」がある" ;; *) ng "config/git/README.md のフックの説明に「${w}」が無い" ;; esac
 done
 
 exit $fail

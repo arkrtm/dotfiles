@@ -67,7 +67,7 @@ if command -v tmux >/dev/null 2>&1; then
     cmd="$(printf '%s\n' "$r" | sed -e 's/^bind-key *-T prefix *r *//' -e "s|$HOME/.config/tmux/tmux.conf|$ROOT/config/tmux/tmux.conf|")"
     eval "tmux -S \"\$S\" $cmd" >/dev/null 2>&1 || true
     n1="$(tmux -S "$S" show -s -v terminal-features 2>/dev/null | wc -l | tr -d ' ')"
-    [ -n "$cmd" ] && [ "$n1" = "$n0" ] && ok "prefix r を実行しても terminal-features が増えない（$n0 → $n1）" || ng "prefix r で terminal-features が $n0 → $n1 になる"
+    [ -n "$cmd" ] && [ "$n1" = "$n0" ] && ok "prefix r を実行しても terminal-features が増えない（$n0 → ${n1}）" || ng "prefix r で terminal-features が $n0 → $n1 になる"
   else
     ng "tmux.conf でサーバを起こせない"
   fi
@@ -96,7 +96,7 @@ for f in "$ROOT"/config/agents/skills/*/SKILL.md; do
   n="$(basename "$(dirname "$f")")"
   if [ "$(sed -n 1p "$f")" = "---" ] && sed -n '2,/^---$/p' "$f" | grep -q "^name: $n\$" && sed -n '2,/^---$/p' "$f" | grep -q '^description: .'; then
     ok "skill の frontmatter: $n"
-  else ng "skill の frontmatter（---、name: $n、description）: $f"; fi
+  else ng "skill の frontmatter（---、name: ${n}、description）: $f"; fi
 done
 
 # ---- settings.json: JSON として読める、hooks の event 名が既知、hooks が呼ぶ ~/.local/bin/<名前> が dotfiles.toml にある
@@ -140,8 +140,14 @@ for f in $(git -C "$ROOT" ls-files 'tests/*.sh'); do
   e="$(grep -nE "(^ *|; *)trap 'trap \"\" HUP INT TERM; [^']*' EXIT" "$ROOT/$f" | head -n 1 | cut -d: -f1)"
   s="$(grep -nE "(^ *|; *)trap 'exit 1' HUP INT TERM" "$ROOT/$f" | head -n 1 | cut -d: -f1)"
   if [ -z "$bad" ] && [ -n "$e" ] && [ -n "$s" ] && [ "$e" -lt "$m" ] && [ "$s" -lt "$m" ]; then ok "止めても後片づけする: $f"
-  else ng "trap 'trap \"\" HUP INT TERM; <後片づけ>' EXIT と trap 'exit 1' HUP INT TERM を置いてから、\$(trap '' HUP INT TERM; mktemp …) で作る: $f${bad:+（形の違う行: $bad）}"; fi
+  else ng "trap 'trap \"\" HUP INT TERM; <後片づけ>' EXIT と trap 'exit 1' HUP INT TERM を置いてから、\$(trap '' HUP INT TERM; mktemp …) で作る: $f${bad:+（形の違う行: ${bad}）}"; fi
 done
+
+# ---- 変数名のすぐ後に日本語を続けない（${name} と書く）: mac の sh（bash 3.2）は、続く文字まで変数名として読み、値が消える
+hits="$(cd "$ROOT" && { git ls-files '*.sh' shell; git grep -lE '^#!.*(sh|bash|zsh)$'; } | sort -u | while IFS= read -r f; do
+  perl -ne 'print "$ARGV:$.: $_" if !/^\s*#/ && /(?<!\\)\$[A-Za-z_]\w*[\x80-\xff]/' "$f"; done)"
+[ -z "$hits" ] && ok "変数名のすぐ後に日本語が続いていない" || ng "変数名のすぐ後に日本語が続いている（\${name} と書く）:
+$hits"
 
 # ---- Linear の issue 番号: 追跡するファイルに書かない（パターンの [ ] は、この行自身に当たらないため。-I は付けない: binary 扱いのファイルも見る）
 rc=0; hits="$(git -C "$ROOT" grep -nE 'AR[K]-[0-9]')" || rc=$? # 1 = 一致なし、0 = 番号がある、ほかは実行の失敗
@@ -149,7 +155,7 @@ case "$rc" in
   1) ok "追跡するファイルに Linear の issue 番号が無い" ;;
   0) ng "追跡するファイルに Linear の issue 番号がある（番号でなく理由の文を書く）:
 $hits" ;;
-  *) ng "issue 番号の検査の git grep が失敗した（rc=$rc）" ;;
+  *) ng "issue 番号の検査の git grep が失敗した（rc=${rc}）" ;;
 esac
 
 exit "$fail"

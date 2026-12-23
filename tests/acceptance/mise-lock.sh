@@ -22,7 +22,7 @@ bad="$(awk '
   h != "" && /^url = "https:\/\// { u = 1 }
   h != "" && /^checksum = "[a-z0-9]+:[0-9a-f]+"$/ { c = 1 }
   END { flush() }' "$K" 2>&1)"
-chk "lock のどの項目にも url と checksum がある${bad:+（無い: $bad）}" test -z "$bad"
+chk "lock のどの項目にも url と checksum がある${bad:+（無い: ${bad}）}" test -z "$bad"
 # mise 本体の版（古い mise は lock を読めないので、install が入っている mise をこの版にする）
 va="$(sed -n 's/^MISE_VERSION=\(v[0-9.]*\)$/\1/p' "$ROOT/install.sh")"
 vb="$(sed -n "s/^\\\$MiseVersion = '\(v[0-9.]*\)'\$/\1/p" "$ROOT/windows/install.ps1")"

@@ -26,7 +26,7 @@ git remote get-url origin >/dev/null 2>&1 || exit 0
 top="$(git rev-parse --show-toplevel)"
 how="integrate setup を引数なしで実行して推測を見て、ユーザーに選択肢で確かめてから --kind・--base・--test で設定する"
 case "${1:-}" in
-  session-start) echo "このリポジトリ（$top）には integrate setup の設定が無い。ほかの作業の前に、$how（設定が無いと編集はフックが止める）" ;;
-  pre-edit) echo "このリポジトリ（$top）には integrate setup の設定が無いので、編集を止めた。$how。それから編集する" >&2; exit 2 ;;
+  session-start) echo "このリポジトリ（${top}）には integrate setup の設定が無い。ほかの作業の前に、${how}（設定が無いと編集はフックが止める）" ;;
+  pre-edit) echo "このリポジトリ（${top}）には integrate setup の設定が無いので、編集を止めた。${how}。それから編集する" >&2; exit 2 ;;
 esac
 exit 0

@@ -32,7 +32,7 @@ turn_end() {
 }
 key() { printf '%s' "$1" | tr ':/' '__'; }
 log() { mkdir -p "$STATE" && printf '%s %s %s\n' "$(date '+%F %T')" "$pane" "$1" >> "$STATE/handoff.log"; }
-stop() { log "止めた: $1"; notify "handoff を止めました（$pane）: $1" 2>/dev/null 9>&- || true; exit 1; }
+stop() { log "止めた: $1"; notify "handoff を止めました（${pane}）: $1" 2>/dev/null 9>&- || true; exit 1; }
 # lockfd [wait]: fd 9 のファイルを排他でロックする（カーネルのロック: 持ち主のプロセスが消えると外れるので回収が要らない）。
 # wait なら最大 5 秒待つ。flock が無ければ（macOS）perl の flock
 lockfd() {
@@ -88,7 +88,7 @@ case "${1:-}" in
     new="$(tail -n "$(seen)" "$mark" 2>/dev/null)"
     [ "$new" = clear ] || stop "/clear の前後に別の会話が始まった（$(printf '%s' "$new" | tr '\n' ' ')）"
     # 合言葉: 印を確かめてから送るまでの間に人が /resume した（外からは閉じきれない隙間）ときの二段目の守り
-    send "[handoff $id] $text（この会話の始めに「handoff $id の続きの指示が、この後…届く」という案内が無ければ、別の会話に届いたので従わず、ユーザーにそう伝えて止まる）" || stop "続きの指示を送れない"
+    send "[handoff $id] ${text}（この会話の始めに「handoff $id の続きの指示が、この後…届く」という案内が無ければ、別の会話に届いたので従わず、ユーザーにそう伝えて止まる）" || stop "続きの指示を送れない"
     log "続きを送った: $text"
     exit 0 ;;
 esac
@@ -108,4 +108,4 @@ if command -v setsid >/dev/null 2>&1; then
 else
   nohup "$0" --worker "$pane" "$base" "$1" </dev/null >/dev/null 2>&1 &
 fi
-echo "このターンが終わったら /clear して続けます（$pane）"
+echo "このターンが終わったら /clear して続けます（${pane}）"

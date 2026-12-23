@@ -115,7 +115,8 @@ rm -f "$T/resume_before_clear"
 touch "$T/wait_long"; rm -f "$LOG" "$T/waiting" "$T/release"; HERDR_ENV=1 HERDR_PANE_ID=w1:p2 handoff "前の作業の続き" >/dev/null 2>&1
 i=0; while [ ! -e "$T/waiting" ] && [ "$i" -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
 wpid="$(sed -n 's/.*開始 pid=\([0-9]*\).*/\1/p' "$XDG_STATE_HOME/handoff.log" | tail -n 1)"
-kill "$wpid" 2>/dev/null; sleep 0.3; rm -f "$T/wait_long"; run
+kill -KILL "$wpid" 2>/dev/null; sleep 0.3; # 突然死。mac の sh は、TERM だと待っている子が終わるまで死なない
+rm -f "$T/wait_long"; run
 grep -q '前の作業の続き' "$LOG" && ok "裏の処理が死んだら、待っていた子が残っていてもロックは外れる" || ng "子がロックを持ったまま: $(cat "$LOG" 2>/dev/null)"
 touch "$T/release"
 

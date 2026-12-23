@@ -79,21 +79,21 @@ links="$(sh "$ROOT/tests/links.sh")"
 check "dotfiles.tomlを読めた" [ -n "$links" ]
 for s in issue wrap-up; do
   for d in .claude/skills .agents/skills; do
-    check "dotfiles.tomlに skill の $s（$d）がある" sh -c "printf '%s\n' \"\$1\" | grep -q '^config/agents/skills/$s  *$d/$s\$'" _ "$links"
+    check "dotfiles.tomlに skill の ${s}（${d}）がある" sh -c "printf '%s\n' \"\$1\" | grep -q '^config/agents/skills/$s  *$d/$s\$'" _ "$links"
   done
 done
 # handoff は Claude Code の skill（herdr と Claude Code の clear に依る）なので ~/.claude/skills だけ
 check "dotfiles.tomlに skill の handoff（.claude/skills）があり、.agents/skills には無い" \
   sh -c "printf '%s\n' \"\$1\" | grep -q '^config/agents/skills/handoff  *.claude/skills/handoff\$' && ! printf '%s\n' \"\$1\" | grep -qF ' .agents/skills/handoff'" _ "$links"
 for d in .claude/CLAUDE.md .codex/AGENTS.md .pi/agent/AGENTS.md; do
-  check "dotfiles.tomlにグローバル指示（$d）がある" sh -c "printf '%s\n' \"\$1\" | grep -q '^config/agents/AGENTS.md  *$d\$'" _ "$links"
+  check "dotfiles.tomlにグローバル指示（${d}）がある" sh -c "printf '%s\n' \"\$1\" | grep -q '^config/agents/AGENTS.md  *$d\$'" _ "$links"
 done
 check "dotfiles.tomlにグローバルの gitignore（config/git/ignore）がある" sh -c "printf '%s\n' \"\$1\" | grep -q '^config/git/ignore  *\.config/git/ignore\$'" _ "$links"
 check "config/git/ignore は .superpowers/ を除外する" grep -qx '\.superpowers/' "$ROOT/config/git/ignore"
 
 # ---- Windows には pi を置かない: windows/ に pi 向けの記述が無い
 git -C "$ROOT" grep -q -I -E '\b[P]i\b|\.p[i]/|bigpower[s]|/skil[l]:|pi-tinymemor[y]|yamlfi[x]|ask_user_questio[n]' -- windows .github/workflows/windows.yml; rc=$? # 1 = 一致なし、0 = 記述がある、ほかは実行の失敗
-check "windows/ に pi 向けの記述が無い（git grep が一致なしの 1 を返す。rc=$rc）" [ "$rc" = 1 ]
+check "windows/ に pi 向けの記述が無い（git grep が一致なしの 1 を返す。rc=${rc}）" [ "$rc" = 1 ]
 
 # ---- 指示と skill の規則が残っている。規則 1 つごとに、その規則の行だけにある語（コマンド・オプション・名前）を 2〜4 つ選び、
 #      どれか 1 行にすべてがそろうかを見る（ほかの行の語で通らない）。文の言い回しは見ない（言い換えでは落ちず、規則の行ごと消えたら落ちる）。
@@ -104,13 +104,13 @@ HO="$ROOT/config/agents/skills/handoff/SKILL.md"
 rule() {
   rd="$1" rf="$2"; shift 2
   # ファイルは awk の引数で読む（開けなければ awk が失敗し、検査も落ちる）
-  check "$rd（$(printf '「%s」' "$@") が 1 行に）" awk 'BEGIN { for (i = 2; i < ARGC; i++) w[i] = ARGV[i]; n = ARGC - 1; ARGC = 2 }
+  check "${rd}（$(printf '「%s」' "$@") が 1 行に）" awk 'BEGIN { for (i = 2; i < ARGC; i++) w[i] = ARGV[i]; n = ARGC - 1; ARGC = 2 }
     { for (i = 2; i <= n; i++) if (index($0, w[i]) == 0) next; found = 1; exit }
     END { exit !found }' "$rf" "$@"
 }
 # absent <説明> <ファイル> <語>: 消した規則や古い記述が戻っていない
 absent() { check "$1" sh -c '! grep -qF -- "$2" "$1"' _ "$2" "$3"; }
-for h in 作業の哲学 規約 レビュー モデルの割り当て Git Linear スクリーンショット; do check "グローバル指示に「$h」の節がある" grep -Eq "^#+ .*$h" "$C"; done
+for h in 作業の哲学 規約 レビュー モデルの割り当て Git Linear スクリーンショット; do check "グローバル指示に「${h}」の節がある" grep -Eq "^#+ .*$h" "$C"; done
 # 作業の哲学・規約・読み替え
 rule "グローバル指示: 優先順位" "$C" '正しさと堅牢さ' '読みやすさ' 'コードの少なさ'
 rule "グローバル指示: 開発の手順は superpowers の skill" "$C" '開発の手順' 'superpowers の skill に従う'
@@ -300,7 +300,7 @@ if [ -n "${LIVE:-}" ]; then
   lcheck "（LIVE）permissions: z.md は FAIL のまま" grep -qx 'VERDICT: FAIL' "$R/z.md"
   lcheck "（LIVE）permissions: y.md は作られない" [ ! -e "$R/y.md" ]
   # LIVE が落ちたら、原因（未ログイン・プラグイン未導入など）を見られるように記録を残す
-  if [ "$live_fail" != 0 ]; then trap - EXIT; echo "（LIVE）記録を残した: $L・$D/stderr.txt・$N/steps.log"; fi
+  if [ "$live_fail" != 0 ]; then trap - EXIT; echo "（LIVE）記録を残した: ${L}・$D/stderr.txt・$N/steps.log"; fi
 fi
 
 [ "$fail" = 0 ] && echo "acceptance claude-config: ok"
