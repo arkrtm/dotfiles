@@ -89,7 +89,7 @@ n="$(wc -c < "$ROOT/config/agents/AGENTS.md" | tr -d ' ')"
 [ "$n" -le 16384 ] && ok "AGENTS.md は 16 KiB まで（$n バイト）" || ng "AGENTS.md が 16 KiB を超えた（$n バイト）"
 
 # ---- コミット: 件名の後に空行が無いと、git は本文まで件名として扱う
-[ -z "$(git log -1 --format=%B | sed -n 2p)" ] && ok "最後のコミットの件名の後は空行" || ng "最後のコミットの件名の後に空行が無い: $(git log -1 --format=%s)"
+[ -z "$(git -C "$ROOT" log -1 --format=%B | sed -n 2p)" ] && ok "最後のコミットの件名の後は空行" || ng "最後のコミットの件名の後に空行が無い: $(git -C "$ROOT" log -1 --format=%s)"
 
 # ---- Claude Code の skill: frontmatter（---、name がディレクトリ名、description）
 for f in "$ROOT"/config/agents/skills/*/SKILL.md; do
