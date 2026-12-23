@@ -1,6 +1,6 @@
 # config/mise
 
-- `config/mise/config.toml`: rg fd bat eza fzf starship gh jq uv node tmux lazygit lazydocker neovim tree-sitter yazi tinymemory。tmux は Windows に、eza は mac に入れない（`os` で決める）。mac の eza は lock の対象外の例外で Brewfile（理由はルートの README の「版の固定と更新」）。eza が無い端末の `ll`・`la` は ls
+- `config/mise/config.toml`: rg fd bat eza fzf starship gh jq uv node tmux lazygit lazydocker neovim tree-sitter yazi tinymemory pi。tmux と pi は Windows に、eza は mac に入れない（`os` で決める）。mac の eza は lock の対象外の例外で Brewfile（理由はルートの README の「版の固定と更新」）。eza が無い端末の `ll`・`la` は ls
 - `config/mise/mise.lock`: 道具の版・URL・checksum。更新はルートの README の「版の固定と更新」
 
 ## mise

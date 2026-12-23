@@ -17,4 +17,6 @@ jobs:
       - run: pipx install uv==0.13.7
       # tests/static.sh が使う shellcheck。版は config/mise/config.toml と同じ
       - run: pipx install shellcheck-py==0.11.0.1
+      # tests/acceptance/pi.sh が使う pi。版は config/mise/config.toml と同じ
+      - run: npm install -g --ignore-scripts @earendil-works/pi-coding-agent@1.11.0
       - run: sh scripts/check

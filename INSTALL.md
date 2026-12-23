@@ -9,8 +9,9 @@
 5. [mise](https://mise.jdx.dev) を `~/.local/bin/mise` に入れ（インストーラは取得してから `MISE_VERSION` の版で実行。違う版が入っていれば `mise self-update` でその版にする）、`config/mise/mise.lock` を `~/.config/mise/mise.lock` に写して lock の版を `mise install --locked` で入れる（配布物を lock の checksum で確かめる。tmux と Node の LTS を含む。Node の版の決め方は config/mise/README.md）
 6. zsh の補完（gh・mise・uv・uvx・rg・fd）を `~/.local/share/zsh/site-functions` に書き出す（再実行で道具の版に追随。zshrc が fpath に入れ、システムの vendor-completions も読む）
 7. Codex: `~/.codex/config.toml` を `config/codex/config.toml.tmpl` と既存から作る（テンプレートのキーはテンプレートの値、ほかは値ごと残す。意味が変わるときだけ既存を `*.bak.<日時>` に退避。説明は `config/codex/README.md`）。codex が無ければ[公式のインストーラー](https://github.com/openai/codex)で `~/.local/bin` に入れ、ponytail のプラグインと `tinymemory init codex` の hook を入れる
-8. Neovim プラグインを `lazy-lock.json` の版に揃える
-9. mac のみ: `mac/setup.sh`（Homebrew があれば Brewfile（ghostty・eza）、スクリーンショット設定）
+8. pi: `~/.pi/agent/settings.json` に `config/pi/settings.json` を結合する（端末で足したほかのキーは残す。説明は `config/pi/README.md`）
+9. Neovim プラグインを `lazy-lock.json` の版に揃える
+10. mac のみ: `mac/setup.sh`（Homebrew があれば Brewfile（ghostty・eza）、スクリーンショット設定）
 
 install.sh の対象外（GUI 端末・管理者権限が要るもの。サーバーでは不要）:
 

@@ -45,7 +45,7 @@ else
   plan() { (cd "$T/h" && env -i HOME="$T/h" PATH=/usr/bin:/bin MISE_CONFIG_DIR="$1" MISE_DATA_DIR="$T/d" MISE_CACHE_DIR="$T/cache" \
     MISE_STATE_DIR="$T/s" MISE_OFFLINE=1 MISE_OS="$2" MISE_ARCH="$3" MISE_DISABLE_TOOLS="$4" "$MISE" install --locked --dry-run 2>&1 </dev/null); }
   node="$(sed -n '/^\[\[tools\.node\]\]$/{n;s/^version = "\(.*\)"$/\1/p;}' "$K")"
-  for e in linux:x64: linux:arm64: macos:arm64:aqua:eza-community/eza windows:x64:aqua:tmux/tmux-builds; do
+  for e in linux:x64: linux:arm64: macos:arm64:aqua:eza-community/eza windows:x64:aqua:tmux/tmux-builds,github:earendil-works/pi; do
     os="${e%%:*}"; r="${e#*:}"; arch="${r%%:*}"; dis="${r#*:}"
     out="$(plan "$T/c" "$os" "$arch" "$dis")"; rc=$?
     case "$rc:$out" in

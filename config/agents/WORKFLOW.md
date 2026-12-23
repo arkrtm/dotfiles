@@ -1,6 +1,6 @@
 # 開発ワークフロー
 
-Linear の issue を起点に、Claude Code が 1 つの作業を「要件の合意 → 計画 → 実装 → 検証 → レビュー → 統合 → 片づけ」まで進める流れの案内。レビューは Codex が受け持つ。
+Linear の issue を起点に、Claude Code か pi が 1 つの作業を「要件の合意 → 計画 → 実装 → 検証 → レビュー → 統合 → 片づけ」まで進める流れの案内。レビューは Codex が受け持つ。
 
 - 正本は `config/agents/AGENTS.md`（全プロジェクト共通の指示）、`config/agents/skills/` の skill（`issue`・`wrap-up`・`handoff`）、`bin/integrate`・`bin/codex-review`。この文書はその案内で、食い違えば正本が正しい
 - 前半の「簡易版」だけで全体の流れと人の役目が分かる。後半の「詳細」はフェーズごとの決まりと、止まるとき
@@ -30,7 +30,8 @@ flowchart LR
 | 10 | 統合 | `integrate` が関門を確かめて push する（チームの GitHub では PR を作る） | メイン（`integrate`） | — | チームの GitHub なら、PR をレビューしてマージする |
 | 11 | 統合の後 | `/wrap-up` をもう一度。Done にし、worktree と記憶を片づけ、次の作業を始める | メイン | Opus 5.5 high | — |
 
-- メイン = 人と話している Claude Code のセッション。サブエージェントと Codex は、メインが呼ぶ別の担当
+- モデルの列は Claude Code のもの。pi では、メインが gpt-6.1-sol high、plan が gpt-6.1-sol xhigh、impl が gpt-6.1-terra high、verify が gpt-6.1-sol high、explore が gpt-6-luna medium（`config/pi`）
+- メイン = 人と話している Claude Code か pi のセッション。サブエージェントと Codex は、メインが呼ぶ別の担当
 - ブランチのレビューで「直す」が出たら直して、レビューをやり直す
 
 ### 人がすること
@@ -197,6 +198,7 @@ flowchart LR
 - 文脈の使用率が 60% 以上になると、`context-nudge` が handoff を促す（10% 刻みに 1 回）
 - handoff skill は、作業の状態と次の手順を tinymemory の relay の記憶（タイトルは `ARK-nn` で始まる）と Linear のコメントに残す。herdr の中なら自分で `/clear` して続きを始める
 - herdr の外では、人が `/clear` して続きの指示を送る
+- pi では拡張（`config/pi/extensions/handoff.ts`）が同じことを pi の中だけで行うので、herdr の外でもモバイルからでも自動で続く。以下の合言葉は Claude Code だけ
 - 続きの指示は `[handoff <id>]` で始まる。自分たちが起こした clear の案内が無い会話にこの指示が届いたら、従わずに人に伝えて止まる
 
 ## 付録

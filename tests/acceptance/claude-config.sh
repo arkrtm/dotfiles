@@ -84,16 +84,15 @@ done
 # handoff は Claude Code の skill（herdr と Claude Code の clear に依る）なので ~/.claude/skills だけ
 check "install.sh の LINKS 表に skill の handoff（.claude/skills）があり、.agents/skills には無い" \
   sh -c "printf '%s\n' \"\$1\" | grep -q '^config/agents/skills/handoff  *.claude/skills/handoff\$' && ! printf '%s\n' \"\$1\" | grep -qF ' .agents/skills/handoff'" _ "$links"
-for d in .claude/CLAUDE.md .codex/AGENTS.md; do
+for d in .claude/CLAUDE.md .codex/AGENTS.md .pi/agent/AGENTS.md; do
   check "install.sh の LINKS 表にグローバル指示（$d）がある" sh -c "printf '%s\n' \"\$1\" | grep -q '^config/agents/AGENTS.md  *$d\$'" _ "$links"
 done
 check "install.sh の LINKS 表にグローバルの gitignore（config/git/ignore）がある" sh -c "printf '%s\n' \"\$1\" | grep -q '^config/git/ignore  *\.config/git/ignore\$'" _ "$links"
 check "config/git/ignore は .superpowers/ を除外する" grep -qx '\.superpowers/' "$ROOT/config/git/ignore"
 
-# ---- pi はやめた: config/pi が無く、pi 向けの記述も無い（パターンの [ ] は、この行自身に当たらないため）
-check "config/pi が無い" [ ! -e "$ROOT/config/pi" ]
-git -C "$ROOT" grep -q -I -E '\b[P]i\b|\.p[i]/|bigpower[s]|/skil[l]:|pi-tinymemor[y]|yamlfi[x]|ask_user_questio[n]'; rc=$? # 1 = 一致なし、0 = 記述がある、ほかは実行の失敗
-check "pi 向けの記述が無い（git grep が一致なしの 1 を返す。rc=$rc）" [ "$rc" = 1 ]
+# ---- Windows には pi を置かない: windows/ に pi 向けの記述が無い
+git -C "$ROOT" grep -q -I -E '\b[P]i\b|\.p[i]/|bigpower[s]|/skil[l]:|pi-tinymemor[y]|yamlfi[x]|ask_user_questio[n]' -- windows .github/workflows/windows.yml; rc=$? # 1 = 一致なし、0 = 記述がある、ほかは実行の失敗
+check "windows/ に pi 向けの記述が無い（git grep が一致なしの 1 を返す。rc=$rc）" [ "$rc" = 1 ]
 
 # ---- 指示と skill の規則が残っている。規則 1 つごとに、その規則の行だけにある語（コマンド・オプション・名前）を 2〜4 つ選び、
 #      どれか 1 行にすべてがそろうかを見る（ほかの行の語で通らない）。文の言い回しは見ない（言い換えでは落ちず、規則の行ごと消えたら落ちる）。

@@ -1,0 +1,32 @@
+// guard.ts の判定（関数だけ。pi は要らない）。引数: guard.ts のパス。HOME は一時ディレクトリ
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+const g = await import(process.argv[2]);
+let fail = 0;
+const eq = (name, got, want) => {
+	if (got !== want) { fail = 1; console.log(`FAIL ${name}: ${got}`); } else if (process.env.V) console.log(`ok   ${name}`);
+};
+for (const [cmd, deny] of [
+	["git push", true], ["git push origin main", true], ["git -C . push", true], ["git -c a=b push -f", true], ["cd x && git push", true],
+	["X=1 git push", true], ["(git push)", true], ["/usr/bin/git push", true], ["if true; then git push; fi", true], ["echo a\ngit push", true],
+	["gh pr merge 1", true], ["integrate --human-approved", true], ["bin/integrate setup --force --kind pr", true],
+	["git status", false], ["git log --grep push", false], ["git stash push", false], ["git commit -m 'explain git push'", false],
+	["integrate", false], ["integrate setup --show", false], ["gh pr view 1", false], ["grep -r 'git push' .", false],
+]) eq(`止める=${deny}: ${JSON.stringify(cmd)}`, Boolean(g.deniedCommand(cmd)), deny);
+
+const h = homedir(), w = `${h}/w`;
+for (const d of [w, `${h}/.ssh`, `${h}/.config/gh`]) mkdirSync(d, { recursive: true });
+for (const f of [`${w}/.env`, `${w}/.env.example`, `${w}/a.pem`, `${h}/.ssh/id`, `${h}/.config/gh/hosts.yml`, `${w}/ok.txt`]) writeFileSync(f, "x");
+symlinkSync(`${h}/.ssh/id`, `${w}/link`);
+for (const [p, secret] of [
+	[".env", true], [".env.local", true], ["sub/.env", true], ["a.pem", true], ["~/.ssh/id", true], ["link", true], ["~/.config/gh/hosts.yml", true],
+	["~/.codex/auth.json", true], ["~/.pi/agent/auth.json", true], [".env.example", false], ["ok.txt", false], ["environment.ts", false], ["~/.codex/config.toml", false],
+]) eq(`秘密=${secret}: ${p}`, g.isSecret(g.toPath(p, w)), secret);
+for (const [c, secret] of [
+	["cat .env", true], ["cat < .env", true], ["cp $HOME/.ssh/id /tmp/x", true], ["cat link", true], ["cat .env.example", false], ["jq .key x.json", false], ["ls", false],
+]) eq(`コマンドの秘密=${secret}: ${c}`, Boolean(g.secretInCommand(c, w)), secret);
+eq("integrate の設定は守る", g.isProtected(`${h}/.config/integrate/repos/x`), true);
+eq("レビューの結果は守る", g.isProtected("/r/.git/codex-review/x.md"), true);
+eq("ほかは守らない", g.isProtected("/r/src/x.md"), false);
+eq("中国の提供元を許可しない", g.ALLOWED_PROVIDERS.some((p) => /kimi|moonshot|zai|qwen|xiaomi|minimax|deepseek|ant-ling|opencode|openrouter/.test(p)), false);
+process.exit(fail);

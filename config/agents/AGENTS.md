@@ -21,11 +21,11 @@
 
 そのまま使う: writing-plans（置き場は「Linear」の節）・test-driven-development・systematic-debugging・verification-before-completion・receiving-code-review・dispatching-parallel-agents・writing-skills・using-superpowers・diagnosing-superpowers。Linear の記録の手順は skill の `/issue`・`/wrap-up`（dotfiles）。
 
-この指示は Claude Code と Codex の共通（dotfiles の `config/agents/AGENTS.md`）。以下は Claude Code の書き方で記す。Codex での読み替え:
+この指示は Claude Code・pi・Codex の共通（dotfiles の `config/agents/AGENTS.md`）。以下は Claude Code の書き方で記す。pi と Codex での読み替え:
 
-- skill の呼び出し: CC は `/issue`、Codex は `$issue`
-- 選択肢での質問: CC は AskUserQuestion、Codex は選択肢に番号を付けて尋ねる
-- 会話の区切り: CC は `/clear`（herdr の中では handoff skill で自分で clear して続ける）、Codex は `/new`
+- skill の呼び出し: CC は `/issue`、pi は `/skill:issue`、Codex は `$issue`
+- 選択肢での質問: CC は AskUserQuestion、pi と Codex は選択肢に番号を付けて尋ねる
+- 会話の区切り: CC は `/clear`（herdr の中では handoff skill で自分で clear して続ける）、pi は handoff ツール（どこでも自分で新しいセッションを始めて続ける）、Codex は `/new`
 
 ## 規約
 
@@ -44,7 +44,7 @@
 
 ## モデルの割り当て
 
-Claude Code だけ（Codex には適用しない）。メインのセッション（settings.json の既定の Opus 5.5 high）は、人との会話、要件と受け入れ条件の合意、取りまとめ、Linear・git・テストを受け持つ。ほかのフェーズは独立したエージェントに任せ、Agent ツールに次の `model`・`effort` を渡す:
+Claude Code と pi（Codex には適用しない）。pi の役とモデルは `~/.pi/agent/agents/` に定義してあるので、Agent ツールの `subagent_type` に `plan`・`impl`・`verify`・`explore` を渡し、`model` は渡さない。以下と表のモデルは Claude Code のもの。メインのセッション（settings.json の既定の Opus 5.5 high）は、人との会話、要件と受け入れ条件の合意、取りまとめ、Linear・git・テストを受け持つ。ほかのフェーズは独立したエージェントに任せ、Agent ツールに次の `model`・`effort` を渡す:
 
 | フェーズ | 担当 | model・effort |
 | -- | -- | -- |
@@ -63,7 +63,7 @@ Claude Code だけ（Codex には適用しない）。メインのセッショ�
 
 1 つの issue に短命なブランチを 1 つ切り、worktree の中で作業する。最上位のブランチ（main や develop。以下 `<最上位>`）は常にテストが通る状態に保つ:
 
-- リポジトリごとに一度 `integrate setup` で種類（kind）・`<最上位>`（base）・テストのコマンド（test）を決める（設定は `~/.config/integrate/repos/`。リポジトリの外）。`integrate setup --show` で今の設定を見る。無ければ `integrate setup` を引数なしで実行して推測を見て、ユーザーに選択肢で確かめてから `--kind`・`--base`・`--test` で渡す。既にある設定の上書き（`--force`）は人が端末で行う。設定が無いと Claude Code では編集をフック（`integrate-hook`）が止める
+- リポジトリごとに一度 `integrate setup` で種類（kind）・`<最上位>`（base）・テストのコマンド（test）を決める（設定は `~/.config/integrate/repos/`。リポジトリの外）。`integrate setup --show` で今の設定を見る。無ければ `integrate setup` を引数なしで実行して推測を見て、ユーザーに選択肢で確かめてから `--kind`・`--base`・`--test` で渡す。既にある設定の上書き（`--force`）は人が端末で行う。設定が無いと Claude Code と pi では編集をフック（`integrate-hook`）が止める
 - kind:
   - `bare`（サーバーの bare）・`github`（自分の GitHub）: 一人の開発。integrate が関門の後に `<最上位>` へ直接 push する（PR は作らない）
   - `pr`（書き込み権限のあるチームの GitHub）: integrate はブランチを push して `<最上位>` に向けた PR を作るところまで。マージはチーム。PR を出した後は rebase せず（push が早送りでなくなる）、`<最上位>` が進んだら `git merge origin/<最上位>` で取り込む（衝突は解決してコミットする）。チームが PR のブランチを進めたら（Update branch・直接のコミット）`git merge origin/feature/<作業内容>` で取り込む。修正（人のレビューの指摘・落ちた CI。`gh pr view --comments`・`gh pr checks` で読む）はコミットを足して integrate をやり直す
@@ -71,7 +71,7 @@ Claude Code だけ（Codex には適用しない）。メインのセッショ�
 - コミット: 構造の変更（`refactor:`）と振る舞いの変更（`feat:`・`fix:`）を別にする。テストと実装は同じコミットにし、どのコミットでもテストが通る状態にする。メッセージは英語で最大 3 行（1 行目は型付きの件名、命令形、50 文字以内。必要なら空行の後に理由を 1 行）
 - Linear と superpowers の情報（issue 番号・題・URL、受け入れ条件の番号、プロジェクトや文書の名前、spec・plan の中身やパス、Task の番号、skill の名前）は、リポジトリに入るもの（コード・コメント・テスト・文書・指示ファイル・コミット・PR・ブランチ名）に書かない（個人の作業の道具で、プロジェクトに関係ないため）。理由が要る所には理由の文を書く（仕組みや設計の判断を、コードから分かる形で README などに書くのは構わない）。issue 番号は integrate が止める。dotfiles だけは Linear・superpowers の使い方の説明と設定を書いてよい（実際の番号は書かない）
 - 統合の前の順番: `git fetch` → `git rebase origin/<最上位>`（`bare`・`github` は毎回、`pr` は PR を出す前だけ。出した後は `git merge origin/<最上位>`）→ `codex-review branch` → `integrate`（setup の test は integrate が実行する。前に同じテストを実行しない）。レビューの後に変えたら、レビューからやり直す
-- 統合は `integrate` だけで行う（`git push`・`gh pr merge` を直接使わない。Claude Code では禁止）。integrate は関門（一覧は dotfiles の `bin/integrate` の先頭のコメント。安いものから確かめ、テストは最後）を確かめ、1 つでも欠けたら統合せず `notify` して止まる。直せる理由だけ直してレビューからやり直し、直せなければ人を待つ。秘密か issue 番号で止まったら、含むコミットを作り直す（後のコミットで消しても履歴ごと push される）。テストや検査を弱める必要があれば、理由を書いて人に `integrate --human-approved` を頼む
+- 統合は `integrate` だけで行う（`git push`・`gh pr merge` を直接使わない。Claude Code と pi では禁止）。integrate は関門（一覧は dotfiles の `bin/integrate` の先頭のコメント。安いものから確かめ、テストは最後）を確かめ、1 つでも欠けたら統合せず `notify` して止まる。直せる理由だけ直してレビューからやり直し、直せなければ人を待つ。秘密か issue 番号で止まったら、含むコミットを作り直す（後のコミットで消しても履歴ごと push される）。テストや検査を弱める必要があれば、理由を書いて人に `integrate --human-approved` を頼む
 - `<最上位>` への push が早送りでなく拒否されたら（`<最上位>` が進んだ）、fetch・rebase・テスト・レビューからやり直す。bare は早送りでない push とブランチの削除を拒む（`config/git/config`）ので、feature ブランチは bare に push しない
 - 強制 push はしない
 

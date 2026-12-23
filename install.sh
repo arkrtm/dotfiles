@@ -45,6 +45,16 @@ config/agents/skills/wrap-up    .claude/skills/wrap-up
 config/agents/skills/handoff    .claude/skills/handoff
 config/agents/skills/issue      .agents/skills/issue
 config/agents/skills/wrap-up    .agents/skills/wrap-up
+config/agents/AGENTS.md            .pi/agent/AGENTS.md
+config/pi/mcp.json                 .pi/agent/mcp.json
+config/pi/subagents.json           .pi/agent/subagents.json
+config/pi/extensions/handoff.ts    .pi/agent/extensions/handoff.ts
+config/pi/extensions/guard.ts      .pi/agent/extensions/guard.ts
+config/pi/extensions/status.ts     .pi/agent/extensions/status.ts
+config/pi/agents/plan.md           .pi/agent/agents/plan.md
+config/pi/agents/impl.md           .pi/agent/agents/impl.md
+config/pi/agents/verify.md         .pi/agent/agents/verify.md
+config/pi/agents/explore.md        .pi/agent/agents/explore.md
 config/herdr/config.toml                  .config/herdr/config.toml
 config/nvim              .config/nvim
 config/yazi              .config/yazi
@@ -187,6 +197,13 @@ zcomp fd fd --gen-completions zsh
 # tinymemory の hook は PATH + ~/.local/bin + ~/.cargo/bin しか探さない（hook 文字列は Codex の
 # 信頼ハッシュに固定されていて変更不可）。PATH が最小でも見つかるよう ~/.local/bin に shim を置く
 ln -sfn "$HOME/.local/share/mise/shims/tinymemory" "$HOME/.local/bin/tinymemory"
+
+# pi の settings.json はリンクせず結合する（pi 自身が /model の選択や見た更新履歴の版を書き込むため）。config/pi/settings.json にあるキーは
+# その値にし、端末で足したほかのキーは残す。packages は次の pi の起動で入る。読めない JSON なら止まる（書き換えない）
+PI_SETTINGS="$HOME/.pi/agent/settings.json"
+[ -s "$PI_SETTINGS" ] || echo '{}' > "$PI_SETTINGS"
+"$MISE" exec -- jq -s '.[0] * .[1]' "$PI_SETTINGS" "$DOTFILES/config/pi/settings.json" > "$PI_SETTINGS.new"
+mv "$PI_SETTINGS.new" "$PI_SETTINGS"
 
 # Codex の config.toml（上の codex_config）。uv は mise のもの（$HOME で実行する）
 codex_config "$MISE" exec -- uv

@@ -4,6 +4,8 @@
 
 ## 常時起動サーバー（herdr と Claude Code）
 
+pi で動かす場合の herdr の連携・モバイル・引き継ぎは `config/pi/README.md`。以下は Claude Code。
+
 常時起動のサーバー（どの端末でも同じ）で herdr を立ち上げ、その中で Claude Code を動かす。PC からは herdr に入って見る。モバイルからは Claude アプリの remote-control でメインの会話を見て指示する:
 
 ```sh

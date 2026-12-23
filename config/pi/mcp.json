@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "linear": {
+      "url": "https://mcp.linear.app/mcp",
+      "description": "Linear の issue・コメント・状態の読み書き"
+    }
+  }
+}

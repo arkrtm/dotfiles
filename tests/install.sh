@@ -1,7 +1,7 @@
 #!/bin/sh
 # install.sh の検査: 空の HOME に対して実行し、(1) LINKS 表の全項目がリンクされること、(2) 既存ファイルが
 # 退避されること、(3) Claude Code の skill は issue と wrap-up だけを置き（ほかの skill には触らない）、
-# git の共通 hooks の設定と旧来のハーネスのものと ~/.pi を置かないこと、(4) 再実行しても同じ結果になること、(5) ponytail の band を隠すファイル（中身 off）を無ければ置き、あれば書き換えないこと
+# git の共通 hooks の設定と旧来のハーネスのものを置かず、~/.pi/agent/extensions は実ディレクトリのままにすること、(4) 再実行しても同じ結果になること、(5) ponytail の band を隠すファイル（中身 off）を無ければ置き、あれば書き換えないこと
 #   sh tests/install.sh
 set -eu
 DOTFILES="$(cd "$(dirname "$0")/.." && pwd)"
@@ -61,8 +61,11 @@ B="$HOME/.claude/.ponytail-band"
 [ "$(cat "$B" 2>/dev/null)" = off ] && ok "ponytail の band を隠すファイル（off）を置く" || ng "ponytail の band のファイル: $(cat "$B" 2>/dev/null || echo なし)"
 echo on > "$B"
 
-# pi はやめた: ~/.pi に何も置かない
-[ ! -e "$HOME/.pi" ] && ok "ホームに .pi を作らない" || ng "ホームに .pi が作られた: $(ls -A "$HOME/.pi")"
+# pi: herdr が extensions に自分のファイルを書くので、ディレクトリごとリンクしない（リポジトリに書かれてしまう）
+[ -d "$HOME/.pi/agent/extensions" ] && [ ! -L "$HOME/.pi/agent/extensions" ] && ok "pi の extensions はファイルごとのリンク" || ng "pi の extensions が実ディレクトリでない"
+# pi の拡張と役は、LINKS 表に書き忘れると黙って効かない
+miss="$(cd "$DOTFILES/config/pi" && for f in extensions/*.ts agents/*.md; do [ -L "$HOME/.pi/agent/$f" ] || echo "$f"; done)"
+[ -z "$miss" ] && ok "pi の拡張と役はすべてリンクされる" || ng "リンクされていない pi のファイル: $miss"
 
 # 再実行しても何も起きない（べき等）: 2 回目の出力に link: / backup: が無い
 out=$(DOTFILES_LINKS_ONLY=1 DOTFILES_ALLOW_WORKTREE=1 sh "$DOTFILES/install.sh")

@@ -21,6 +21,9 @@ node = "lts"
 # 自作ツールなので明示バージョン（mise は公開 24h 未満のリリースを "latest" で選ばないため）
 "github:arkrtm/tinymemory" = "0.2.0"
 
+# pi（コーディングエージェント。config/pi/README.md）。拡張と組で確かめた版を使うので明示バージョン。Windows には置かない
+"github:earendil-works/pi" = { version = "1.11.0", os = ["linux", "macos"] }
+
 # tmux: 公式の静的ビルド（sudo・Homebrew 不要、mac / linux 共通。Windows 版は無い）
 "aqua:tmux/tmux-builds" = { version = "latest", os = ["linux", "macos"] }
 

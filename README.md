@@ -36,6 +36,7 @@ git clone https://github.com/arkrtm/dotfiles.git ~/dotfiles
 - `INSTALL.md` — `install.sh` がやることと、対象外のもの（GUI 端末・管理者権限が要るもの）
 - `config/README.md` — README の無い小さな設定（starship・tmux・ghostty・nvim・yazi・bat）
 - `config/claude/README.md` — Claude Code の設定と手順（新しい端末の plugin の入れ方）
+- `config/pi/README.md` — pi の設定と手順、モバイルからの操作（Paseo）
 - `config/codex/README.md` — Codex の設定と手順、`codex-review`
 - `config/agents/README.md` — 全プロジェクト共通の指示と skill
 - `config/agents/WORKFLOW.md` — 開発ワークフロー（Linear の issue から統合の後の片づけまでのフェーズ、人がすること、モデル）
