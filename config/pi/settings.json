@@ -10,6 +10,12 @@
   ],
   "quietStartup": "header",
   "enableAnalytics": false,
+  "compaction": {
+    "modelOverrides": {
+      "openai-codex/gpt-6.1-sol": { "reserveTokens": 260000 },
+      "openai-codex/gpt-6.1-terra": { "reserveTokens": 260000 }
+    }
+  },
   "packages": [
     { "source": "npm:pi-tinymemory@0.1.0", "skills": [] },
     "git:github.com/obra/superpowers@v7.1.0",

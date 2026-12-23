@@ -4,7 +4,7 @@
 
 - `settings.json` はリンクせず結合する（pi も書き込むため）。ここにあるキーは `install.sh` のたびにここの値に戻る。package の版もここで固定する
 - `extensions/` の拡張は 1 つずつ `dotfiles.toml` でリンクする（herdr が同じ場所に自分のファイルを書くため）。変えたら `sh tests/acceptance/pi.sh`
-  - `handoff.ts`: 記憶に保存 → 新しいセッション → 続きを自動で始める。pi の中で完結するので、herdr の外でもスマホからでも動く。人は `/handoff`
+  - `remember.ts`: 文脈が埋まると pi が自分で要約に替えて作業を続けるので（herdr の外でもスマホからでも）、その要約を tinymemory にも残す。GPT は入力が 272k トークンを超えると単価が上がるので、窓が 500k のモデルは 240k で要約する（`settings.json` の `compaction`）。すぐ空けたければ `/compact`
   - `guard.ts`: 直接の push、秘密のファイル、**許可していない提供元のモデル**（`ALLOWED_PROVIDERS`）を止める。サブエージェントにも効く
   - `status.ts`: tmux のウィンドウ名に状態を出す
 

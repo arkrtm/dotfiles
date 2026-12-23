@@ -28,7 +28,7 @@
 
 - skill の呼び出し: CC は `/issue`、pi は `/skill:issue`、Codex は `$issue`
 - 選択肢での質問: CC は AskUserQuestion、pi と Codex は選択肢に番号を付けて尋ねる
-- 会話の区切り: CC は `/clear`（herdr か tmux の中では handoff skill で自分で clear して続ける。外では `/clear` の後に「続けて」）、pi は handoff ツール（どこでも自分で新しいセッションを始めて続ける）、Codex は `/new`
+- 会話の区切り: CC は `/clear`（herdr か tmux の中では handoff skill で自分で clear して続ける。外では `/clear` の後に「続けて」）、pi は何もしない（埋まれば自分で要約に替えて続ける）、Codex は `/new`
 
 ## 規約
 

@@ -2,7 +2,7 @@
 # pi の設定と拡張の受け入れ検査:
 # - config/pi の JSON が読め、パッケージの版が固定され、役の名前とモデルが揃い、モデルの提供元が guard.ts の許可の中にある
 # - guard.ts の判定（tests/pi/guard.mjs。node だけで動く）
-# - 本物の pi を RPC で偽のモデルのサーバーにつなぎ、handoff・guard の振る舞いを見る（tests/pi/rpc.mjs。pi が無ければ省く）
+# - 本物の pi を RPC で偽のモデルのサーバーにつなぎ、compaction・guard の振る舞いを見る（tests/pi/rpc.mjs。pi が無ければ省く）
 #   sh tests/acceptance/pi.sh      失敗した項目と要約だけ
 #   V=1 sh tests/acceptance/pi.sh  通った項目も
 set -u
@@ -30,6 +30,8 @@ for m in $(jq -r '.defaultProvider + "/", .enabledModels[]' "$P/settings.json") 
 done
 v="$(sed -n 's|^"github:earendil-works/pi" = { version = "\([0-9.]*\)".*|\1|p' "$ROOT/config/mise/config.toml")"
 chk "CI の pi の版は mise と同じ（${v:-なし}）" grep -qF "pi-coding-agent@${v:-なし}" "$ROOT/.github/workflows/check.yml"
+# 上の版の pi が知っている窓は 500k。272k を超えると単価が上がる
+for m in $(jq -r '.compaction.modelOverrides | keys[]' "$P/settings.json"); do chk "要約の設定のモデルを使っている: $m" jq -e --arg m "$m" '.enabledModels | index($m)' "$P/settings.json" >/dev/null; done
 for r in plan impl verify explore; do chk "役の名前: $r" grep -qx "name: $r" "$P/agents/$r.md"; done
 
 # 拡張は TypeScript のまま読むので、型を外せる node（22.18 以降）が要る

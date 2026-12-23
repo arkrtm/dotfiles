@@ -1,5 +1,5 @@
 // 本物の pi を RPC で動かし、偽のモデルのサーバーにつなぐ（ネットワーク無し・課金なし）。引数: 拡張を置いた HOME の作業ディレクトリ
-// 確かめること: handoff（保存 → 新しいセッション → 続きの指示）、保存の失敗では clear しない、予約の後の入力で取り消す、文脈の合図、git push を止める、許可していない提供元に送らない
+// 確かめること: 文脈が埋まったら要約を記憶に残して自分で続ける、git push を止める、許可していない提供元に送らない
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -47,45 +47,29 @@ async function session(model, run) {
 	try { await run({ send, settled, events }); } finally { p.kill(); await new Promise((ok) => (p.exitCode !== null || p.signalCode !== null ? ok() : p.on("exit", ok))); }
 }
 const saved = `${process.env.HOME}/saved`, failing = `${process.env.HOME}/save-fails`;
-const HANDOFF = ["handoff", { title: "引き継ぎの題", summary: "引き継ぎの本文", next: "続きの指示" }];
 
-await session("openai/mock", async ({ send, settled }) => {
-	reply = (t) => (t.includes("続きの指示") && !t.includes("最初の依頼") ? { text: "続けた" } : { tools: [HANDOFF] });
-	send({ type: "prompt", message: "最初の依頼" });
-	await settled(2);
-	const last = requests.at(-1) ?? "";
-	chk("handoff は新しいセッションで続きの指示を送り、前の会話を持ち込まない", requests.length === 2 && last.includes("続きの指示") && !last.includes("最初の依頼"), JSON.stringify(requests).slice(0, 2000));
-	chk("続きの指示に、保存した記憶の id が付く", last.includes("tinymemory show 20260101-000000-abcd"), last.slice(-500));
-	const s = existsSync(saved) ? readFileSync(saved, "utf8") : "";
-	chk("引き継ぎを relay の記憶に保存する", s.includes("--tags relay") && s.includes("引き継ぎの題") && s.includes("引き継ぎの本文"), s);
-});
-
-writeFileSync(failing, "");
-await session("openai/mock", async ({ send, settled }) => {
-	reply = (t) => (t.includes("保存できない") ? { text: "やめた" } : { tools: [HANDOFF] });
-	send({ type: "prompt", message: "最初の依頼" });
-	await settled(); await sleep(300);
-	chk("保存に失敗したら clear せず、エージェントに伝える", requests.length === 2 && requests[1].includes("最初の依頼") && requests[1].includes("保存できない"), JSON.stringify(requests).slice(0, 2000));
-});
-rmSync(failing);
-
-await session("openai/mock", async ({ send, settled, events }) => {
-	reply = (t) => (t.includes("割り込み") ? { text: "割り込みに答えた" } : t.includes('"tool"') ? { text: "x" } : { tools: [HANDOFF, ["bash", { command: "sleep 1" }]] });
-	send({ type: "prompt", message: "最初の依頼" });
-	await until(() => events.some((e) => e.type === "tool_execution_end" && e.toolName === "handoff"));
-	send({ type: "prompt", message: "割り込み", streamingBehavior: "steer" });
-	await settled(); await sleep(300);
-	chk("予約の後に人が入力したら、clear せずその入力に答える", requests.length === 2 && requests[1].includes("最初の依頼") && requests[1].includes("割り込み"), JSON.stringify(requests).slice(0, 2000));
-});
-
-await session("openai/mock", async ({ send, settled }) => {
-	reply = (t) => (t.includes("2 回目") ? { text: "x", tokens: 66000 } : { text: "x", tokens: 65000 });
-	send({ type: "prompt", message: "1 回目" }); await settled();
-	send({ type: "prompt", message: "2 回目" }); await settled(2);
-	send({ type: "prompt", message: "3 回目" }); await settled(3);
-	const n = (requests.at(-1)?.match(/handoff ツールで引き継ぐ/g) ?? []).length;
-	chk("文脈が 60% を超えたら、同じ刻みでは 1 回だけ handoff を促す", n === 1, `回数: ${n}`);
-});
+// 文脈が埋まったら、作業の途中でも要約に替えて自分で続け、その要約を記憶に残す（記憶に残せなくても続ける）
+for (const broken of [false, true]) {
+	rmSync(saved, { force: true });
+	if (broken) writeFileSync(failing, "");
+	await session("openai/mock", async ({ send, settled, events }) => {
+		reply = (t) => {
+			if (t.includes("要約の本文")) return { text: "続きを終えた" };
+			if (t.includes("<conversation>")) return { text: "要約の本文" };
+			return t.includes("作業の依頼") && requests.length < 9 ? { tools: [["bash", { command: "echo x" }]], tokens: 99000 } : { text: "x" };
+		};
+		// 直近の 20k トークンは要約されずに残る。それより長い発言を 2 つ置くと、古い方だけが要約になる
+		send({ type: "prompt", message: "古い話".repeat(30000) }); await settled();
+		send({ type: "prompt", message: "近い話".repeat(30000) }); await settled(2);
+		send({ type: "prompt", message: "作業の依頼" }); await settled(3);
+		const last = requests.at(-1) ?? "", s = existsSync(saved) ? readFileSync(saved, "utf8") : "";
+		const why = JSON.stringify({ n: requests.length, last: last.slice(-600), s, e: events.map((e) => e.type) });
+		chk("作業の途中で compaction し、人の入力なしで続ける", last.includes("要約の本文") && last.includes("作業の依頼") && !last.includes("古い話"), why);
+		if (broken) chk("記憶に残せなければ知らせる", events.some((e) => JSON.stringify(e).includes("保存できない")), why);
+		else chk("compaction の要約を記憶に残す", s.includes("--type session") && s.includes("要約の本文"), why);
+	});
+	rmSync(failing, { force: true });
+}
 
 await session("openai/mock", async ({ send, settled }) => {
 	reply = (t) => (t.includes('"tool"') ? { text: "x" } : { tools: [["bash", { command: "git push origin main" }], ["read", { path: ".env" }], ["write", { path: "new.txt", content: "x" }]] });
