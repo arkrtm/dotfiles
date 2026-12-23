@@ -86,7 +86,7 @@ out=$(DOTFILES_LINKS_ONLY=1 DOTFILES_ALLOW_WORKTREE=1 sh "$DOTFILES/install.sh" 
 case "$out" in *created*|*backup:*) ng "再実行でリンクや退避が発生した: $out" ;; *) ok "再実行しても何も起きない（べき等）" ;; esac
 [ "$(ls "$HOME/.codex/"*.bak.* "$HOME/.pi/agent/"*.bak.* | wc -l | tr -d ' ')" = 2 ] && ok "変わらない設定は退避しない" || ng "再実行で退避が増えた"
 cp "$HOME/.codex/config.toml" "$T/keep"
-for x in '[mcp_servers.linear]\ncommand = "npx"\n' '[mcp_servers.node]\ncommand = "n"\n[mcp_servers.linear]\nurl = "https://mcp.linear.app/mcp"\n'; do
+for x in '[mcp_servers.linear]\ncommand = "npx"\n' '[mcp_servers]\nlinear = { command = "npx" }\n' 'mcp_servers.linear.command = "npx"\n' '[mcp_servers.node]\ncommand = "n"\n[mcp_servers.linear]\nurl = "https://mcp.linear.app/mcp"\n'; do
   # shellcheck disable=SC2059 # \n を改行にする
   printf "$x" > "$HOME/.codex/config.toml"; cp "$HOME/.codex/config.toml" "$T/x"; rc=0
   DOTFILES_LINKS_ONLY=1 DOTFILES_ALLOW_WORKTREE=1 sh "$DOTFILES/install.sh" >/dev/null 2>&1 || rc=$?

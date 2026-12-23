@@ -59,6 +59,8 @@ o2="$(run "$T/h1" Test)"
 case "$o2" in *link:*|*warning*|*created*) ng "WSL: 2 回目は何も出さない: $o2" ;; *) ok "WSL: 2 回目は何も出さない" ;; esac
 rm "$T/h1/.local/bin/win32yank.exe"; echo mine > "$T/h1/.local/bin/win32yank.exe"; run "$T/h1" Test >/dev/null
 chk "WSL: 手で置いた実ファイルは退避する" test "$(cat "$T/h1/.local/bin/"win32yank.exe.bak.*)" = mine -a -L "$T/h1/.local/bin/win32yank.exe"
+rm "$T/h1/.local/bin/"win32yank.exe*; ln -s /mine "$T/h1/.local/bin/win32yank.exe"; run "$T/h1" Test >/dev/null
+chk "WSL: 別の先へのリンクも退避する" test "$(readlink "$T/h1/.local/bin/"win32yank.exe.bak.*)" = /mine -a "$(readlink "$T/h1/.local/bin/win32yank.exe")" = "$YANK"
 rm "$YANK"
 o3="$(run "$T/h2" Test)"
 case "$o3" in *warning:*win32yank*winget*) w=1 ;; *) w= ;; esac

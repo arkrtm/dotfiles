@@ -52,7 +52,7 @@ printf '%s\n' "$status" | awk -F '"' '$2 == "target" { t = $4 } $2 == "mode" { m
   done
 # 結合する設定は、書き換わったときだけ元の中身を残す
 codex="$HOME/.codex/config.toml"
-if [ -f "$codex" ] && awk '/^[[:space:]]*\[/ { t = /^[[:space:]]*\[mcp_servers\.linear\]/ } t && /^[[:space:]]*command[[:space:]]*=/ { f = 1 } END { exit !f }' "$codex"; then
+if [ -f "$codex" ] && dotf config get -f "$codex" mcp_servers.linear.command >/dev/null 2>&1; then
   echo "install.sh: $codex の [mcp_servers.linear] が command 方式なので止まる（url 方式と混ざると Codex が起動しない。この表を消してから再実行する）" >&2
   exit 1
 fi

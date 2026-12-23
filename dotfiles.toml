@@ -1,7 +1,7 @@
 # この端末に置くもの（mac / linux）の宣言。mise の [dotfiles] と [bootstrap]（https://mise.jdx.dev/dotfiles.html ）で、install.sh が適用する。
 # 道具は config/mise/config.toml。Windows は windows/install.ps1（この宣言は使わない）。
 #   dotf dot status    宣言と今の端末の違い        dotf dot diff    適用すると変わる内容
-#   dotf dot apply     リンクと設定だけ適用        dotf run <名前>  下の [tasks] を 1 つだけ実行
+#   dotf dot apply     リンクと設定だけ適用（退避はしない。するのは install.sh）        dotf run <名前>  下の [tasks] を 1 つだけ実行
 # ファイル名が mise.toml でないのは、このリポジトリ（と worktree）で作業するときに mise が自動で読まないため。読むのは bin/dotf だけ
 min_version = "2026.11.3"
 

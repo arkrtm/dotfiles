@@ -15,7 +15,7 @@ MISE_CONFIG_DIR="$PWD/config/mise" mise lock --global --bump --platform linux-x6
 
 | 何 | 版の場所 |
 | -- | -- |
-| mise 本体 | `install.sh`・`.github/workflows/check.yml`（版と sha256）と `windows/install.ps1`。同じ版にそろえ、先に `mise self-update --yes <版>` してから上の lock |
+| mise 本体 | `install.sh`（版と sha256）と `windows/install.ps1`。同じ版にそろえ、先に `mise self-update --yes <版>` してから上の lock |
 | Neovim のプラグイン | nvim で `:Lazy update` → `sh tests/nvim.sh` |
 | zsh のプラグイン | `dotfiles.toml` の `ref` |
 | pi の package | `config/pi/settings.json` |
