@@ -52,6 +52,7 @@ history.enabled = false # 設定の履歴はこのリポジトリの git に任�
 "~/.pi/agent/mcp.json" = "config/pi/mcp.json"
 "~/.pi/agent/subagents.json" = "config/pi/subagents.json"
 "~/.pi/agent/web-search.json" = "config/pi/web-search.json"
+"~/.pi/web-search.json" = "config/pi/web-search.json" # XDG_CONFIG_HOME のある端末はこちらを読む。読めないと、中国の提供元も検索に使われうる
 "~/.pi/agent/extensions/pi-automode/config.json" = "config/pi/automode.json"
 "~/.pi/agent/extensions/context.ts" = "config/pi/extensions/context.ts"
 "~/.pi/agent/extensions/japanese.ts" = "config/pi/extensions/japanese.ts"

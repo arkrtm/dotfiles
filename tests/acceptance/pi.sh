@@ -60,7 +60,8 @@ if command -v pi >/dev/null 2>&1 && command -v node >/dev/null 2>&1; then
   printf '#!/bin/sh\necho "a.py:1:1: F401 unused"; exit 1\n' > "$H/bin/ruff"; chmod +x "$H/bin/ruff"
   # PACKAGES=1: 本物の package（npm と GitHub から取る）も入れて、一緒に動くことと auto mode の判定を見る。CI が使う
   if [ -n "${PACKAGES:-}" ]; then
-    mkdir -p "$A/extensions/pi-automode"; ln -s "$P/web-search.json" "$P/subagents.json" "$A/"
+    mkdir -p "$A/extensions/pi-automode"; ln -s "$P/subagents.json" "$A/"
+    sed -n 's|^"~/\(.*web-search.json\)" = .*|\1|p' "$ROOT/dotfiles.toml" | while read -r l; do ln -s "$P/web-search.json" "$H/$l"; done # 実際の置き先に
     jq '.autoMode.classifierModel = "openai/gate"' "$P/automode.json" > "$A/extensions/pi-automode/config.json"
     jq 'del(.enabledModels)' "$P/settings.json" > "$A/settings.json"; sed 's|^model: .*|model: openai/mock|' "$P/agents/explore.md" > "$T/explore.md"
     rm "$A/agents"; mkdir "$A/agents"; mv "$T/explore.md" "$A/agents/"
@@ -80,7 +81,7 @@ SH
   (cd "$H/repo" && git init -q && git remote add origin https://example.invalid/x.git && echo SECRET_VALUE > .env)
   o="$(cd "$H/repo" && HOME="$H" PATH="$H/bin:$PATH" GIT_CONFIG_GLOBAL=/dev/null TMUX_PANE='' NODE_NO_WARNINGS=1 node "$ROOT/tests/pi/rpc.mjs" "$H/repo" 2>&1)" \
     && ok "pi を動かした振る舞い" || ng "pi を動かした振る舞い: $o"
-  [ -z "${V:-}" ] || printf '%s\n' "$o"
+  if [ -n "${V:-}" ]; then printf '%s\n' "$o"; else printf '%s\n' "$o" | grep '^省いた'; fi
 else skip "pi を動かす検査（pi か node が無い）"
 fi
 

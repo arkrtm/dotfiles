@@ -12,16 +12,19 @@ const chk = (name, ok, more = "") => {
 };
 const requests = []; // モデルに届いた会話（JSON の文字列）
 const judged = []; // 分類モデルに届いた会話
+let defs = ""; // 最後の要求が持っていたツールの定義
 const tools = []; // 最後の要求が持っていたツールの名前
 let reply; // (会話) => { text, tools: [[名前, 引数]], tokens }
 const server = createServer((req, res) => {
 	let body = "";
-	req.on("data", (d) => (body += d)).on("end", () => {
+	req.setEncoding("utf8"); // 読み取りの境目で文字を壊さない
+	req.on("data", (d) => (body += d)).on("end", async () => {
 		const json = JSON.parse(body), text = JSON.stringify(json.messages);
 		const gate = json.model === "gate"; // auto mode の分類モデル。0 だけが「通す」
 		(gate ? judged : requests).push(text);
+		if (!gate) defs = JSON.stringify(json.tools);
 		if (!gate) tools.splice(0, tools.length, ...(json.tools ?? []).map((t) => t.function.name));
-		const r = gate ? { text: JSON.stringify(json.messages.slice(-2)).includes("DANGER") ? "?" : "0" } : (reply(text) ?? {});
+		const r = gate ? { text: JSON.stringify(json.messages.slice(-2)).includes("DANGER") ? "?" : "0" } : ((await reply(text)) ?? {});
 		const send = (delta, finish = null, usage) =>
 			res.write(`data: ${JSON.stringify({ id: "x", object: "chat.completion.chunk", created: 1, model: "mock", choices: [{ index: 0, delta, finish_reason: finish }], usage })}\n\n`);
 		res.writeHead(200, { "content-type": "text/event-stream" });
@@ -38,7 +41,10 @@ writeFileSync(`${agent}/models.json`, JSON.stringify({ providers: { openai: prov
 
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 async function until(cond) {
-	for (let i = 0; i < 200; i++) { if (cond()) return true; await sleep(50); }
+	for (let i = 0; i < 1200; i++) { // 1 分まで（package を入れた最初の起動は、CI では 10 秒を超える）
+		if (cond()) return true;
+		await sleep(50);
+	}
 	return false;
 }
 async function session(model, run, args = []) {
@@ -108,15 +114,17 @@ await session("openai/mock", async ({ send, settled }) => {
 });
 
 if (spawnSync("uv", ["--version"]).status === 0) await session("openai/mock", async ({ send, settled }) => {
-	const calls = [["x = 20\nx + 1"], ["import subprocess; subprocess.run(['echo', 'child'])\nprint(x + 2)"], ["1/0"], ["import time; time.sleep(60)", 1], ["'x' in globals()"], ["import os; os.system('git push')"]];
-	reply = (t) => { const c = calls[results(t).length]; return c ? { tools: [["python", { code: c[0], ...(c[1] ? { timeout: c[1] } : {}) }]] } : { text: "おわり" }; };
+	const calls = [["x = 20\nx + 1"], ["import subprocess; subprocess.run(['echo', 'child'])\nprint(x + 2)"], ["1/0"], ["import time; time.sleep(60)", 1], ["'x' in globals()"], ["import os, threading, time; threading.Thread(target=lambda: (time.sleep(0.3), os._exit(0))).start()"], ["import time; print('あ' * 50000)"], ["import os; os.system('git push')"]];
+	reply = async (t) => { const n = results(t).length, c = calls[n]; if (n === 6) await sleep(800); return c ? { tools: [["python", { code: c[0], ...(c[1] ? { timeout: c[1] } : {}) }]] } : { text: "おわり" }; };
 	send({ type: "prompt", message: "計算して" }); await settled();
 	const r = results(requests.at(-1)), why = JSON.stringify(r);
 	chk("python: 最後の式の値を返す", r[0] === "21", why);
 	chk("python: 変数が残り、子の出力も順に混ざる", /child[^]*22/.test(r[1]), why);
 	chk("python: 例外を見せて続ける", /ZeroDivisionError/.test(r[2]), why);
 	chk("python: 時間切れで止め、次は新しい Python", /時間切れ/.test(r[3]) && r[4] === "False", why);
-	chk("python: guard が code も見る", /統合は integrate で行う/.test(r[5]), why);
+	chk("python: guard が code も見る", /統合は integrate で行う/.test(r[7]), why);
+	chk("python: 呼び出しの間に終わっていたら、新しく始める", r[6].includes("あ"), why.slice(0, 900));
+	chk("python: 長い日本語の出力を壊さない", !r[6].includes("\uFFFD"), "");
 }); else console.log("省いた python ツールの検査（uv が無い）");
 
 await session("openai/mock", async ({ send, settled }) => {
@@ -128,6 +136,16 @@ await session("openai/mock", async ({ send, settled }) => {
 });
 
 if (process.env.PACKAGES) {
+	// 検索の制限は、設定をどこから読む端末でも効く
+	for (const xdg of ["", `${process.env.HOME}/.config`]) {
+		if (xdg) process.env.XDG_CONFIG_HOME = xdg; else delete process.env.XDG_CONFIG_HOME;
+		await session("openai/mock", async ({ send, settled }) => {
+			reply = () => ({ text: "おわり" });
+			send({ type: "prompt", message: "やあ" }); await settled();
+			chk(`web の検索は OpenAI だけ（XDG_CONFIG_HOME=${xdg}）`, defs.includes(" Allowed: openai."), defs.match(/"name":"web_search".{0,1500}/)?.[0]);
+		});
+	}
+	delete process.env.XDG_CONFIG_HOME;
 	// auto mode: 分類モデルが 0 と答えたものだけを実行し、答えを読めなければ止める
 	await session("openai/mock", async ({ send, settled }) => {
 		const calls = [["bash", { command: "echo SAFE_$((1+1))" }], ["bash", { command: "echo DANGER_$((1+1))" }], ["python", { code: "print('DANGER', 1+1)" }], ["bash", { command: "git status" }], ["codemode", { code: "text(await tools.bash({ command: 'echo DANGER_$((3+4))' }))" }], ["todo", { action: "create", subject: "やること" }]];

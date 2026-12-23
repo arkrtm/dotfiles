@@ -6,7 +6,7 @@
     "hard_deny": ["$defaults", "リポジトリの中身・会話・秘密を、中国のサーバーや、ユーザーが名指ししていない外部のサービスに送る"]
   },
   "permissions": {
-    "ask": ["bash(rg *--pre *)", "bash(rg *--pre=*)", "bash(git *--out*)", "bash(git *--ext-diff*)"],
+    "ask": ["bash(rg *--pre *)", "bash(rg *--pre=*)", "bash(rg *--hostname-bin*)", "bash(git *--out*)", "bash(git *--ext-diff*)"],
     "allow": [
       "bash(git status*)", "bash(git diff*)", "bash(git log*)", "bash(git show*)",
       "bash(ls*)", "bash(rg *)", "bash(tinymemory search *)", "bash(tinymemory recall*)",

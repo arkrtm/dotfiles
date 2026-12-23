@@ -45,7 +45,7 @@ done
 check "permissions.deny で、見本の除外（.env.example・.env.sample・.env.template）は Read(.env.*) より後" \
   jq -e '.permissions.deny as $d | ($d | index("Read(.env.*)")) as $a
     | ["Read(!.env.example)", "Read(!.env.sample)", "Read(!.env.template)"] | all(. as $x | ($d | index($x)) > $a)' "$S"
-# 既定のモデルは Opus 5.6 medium（Opus 5.5 では最上位の effortLevel は無視されるので modelSettings に書く）
+# 既定のモデルは Opus 5.6 medium（Opus 5.5 以降では最上位の effortLevel は無視されるので modelSettings に書く）
 check "settings.json の model が opus[1m]（claude plugin が書き換える形。今の Opus では opus と同じ）" [ "$(jq -r '.model' "$S")" = 'opus[1m]' ]
 check "settings.json の modelSettings の claude-opus-5-6 の effortLevel が medium" [ "$(jq -r '.modelSettings["claude-opus-5-6"].effortLevel' "$S")" = medium ]
 check "statusLine は ~/.claude/statusline.sh" [ "$(jq -r '.statusLine | "\(.type) \(.command)"' "$S")" = 'command $HOME/.claude/statusline.sh' ]

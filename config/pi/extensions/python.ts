@@ -4,9 +4,9 @@
  */
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { resolve } from "node:path";
 import { type ExtensionAPI, truncateTail } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
+import { toPath } from "./guard.ts";
 
 // 1 行 1 件の JSON を読んで実行し、終わりに合図を出す。最後が式ならその値も出す。子プロセスの出力も順番どおり混ざるよう、標準エラーは標準出力に重ねる
 const DRIVER = `
@@ -58,6 +58,9 @@ export default function python(pi: ExtensionAPI) {
 			if (!proc) {
 				const extra = (params.packages ?? []).flatMap((p) => ["--with", p]);
 				proc = spawn("uv", ["run", "--quiet", ...extra, "python", "-u", "-c", DRIVER], { cwd: ctx.cwd, detached: true, stdio: ["pipe", "pipe", "pipe"] });
+				const started = proc;
+				started.stdout?.setEncoding("utf8"); started.stderr?.setEncoding("utf8"); // 読み取りの境目で文字を壊さない
+				started.on("close", () => { if (proc === started) proc = undefined; }); // 呼び出しの間に終わっても、次は新しく始める
 			}
 			const p = proc, end = `--end-${randomUUID()}--`;
 			let out = "";
@@ -67,7 +70,7 @@ export default function python(pi: ExtensionAPI) {
 					p.stdout?.off("data", read); p.stderr?.off("data", read); p.off("close", closed); p.off("error", failed); signal?.removeEventListener("abort", aborted);
 					done(s);
 				};
-				const read = (d: Buffer) => { out += d.toString(); if (out.includes(end)) finish("ok"); };
+				const read = (d: string) => { out += d; if (out.includes(end)) finish("ok"); };
 				const closed = () => finish("Python が終了した（変数は消えた）");
 				const failed = (e: Error) => finish(`uv を起動できない: ${e.message}`);
 				const aborted = () => finish("中断した（変数は消えた）");
@@ -88,7 +91,7 @@ export default function python(pi: ExtensionAPI) {
 	pi.on("tool_result", (event, ctx) => {
 		const path = (event.input as { path?: unknown }).path;
 		if (event.isError || (event.toolName !== "edit" && event.toolName !== "write") || typeof path !== "string" || !/\.pyi?$/.test(path)) return;
-		const r = spawnSync("ruff", ["check", "--quiet", "--output-format", "concise", resolve(ctx.cwd, path)], { cwd: ctx.cwd, encoding: "utf8", timeout: 10_000 });
+		const r = spawnSync("ruff", ["check", "--quiet", "--output-format", "concise", toPath(path, ctx.cwd)], { cwd: ctx.cwd, encoding: "utf8", timeout: 10_000 });
 		if (r.status === 1) return { content: [...event.content, { type: "text", text: `ruff:\n${r.stdout.slice(0, 4000)}` }] };
 	});
 }

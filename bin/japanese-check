@@ -1,7 +1,8 @@
 #!/bin/sh
 # 応答が日本語かを見る。Claude Code の Stop のフックと、pi の japanese.ts が使う（入力は {"last_assistant_message": …}）。
 # 日本語でなければ終了コード 2 と、書き直しの指示（標準エラー）。コード・URL・パスを除いた文で、英単語が 12 語以上（英語でない文字なら 30 字以上）あり、かなが全体の 1 割に満たないときだけ
-# 書き直しは 1 回だけ求める（stop_hook_active）。人が英語の文を頼んだときに繰り返さないため。jq が無い・読めない入力では何もしない
+# 書き直しは 1 回だけ求める（stop_hook_active）。人が英語の文を頼んだときに繰り返さないため。claude -p では、頼んだ本文が失われるので何もしない。jq が無い・読めない入力では何もしない
+case "${CLAUDE_CODE_ENTRYPOINT:-}" in sdk-*) exit 0 ;; esac
 command -v jq >/dev/null 2>&1 || exit 0
 jq -e '
   if .stop_hook_active then false else
