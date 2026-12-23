@@ -13,7 +13,8 @@ printf 'a\nb\nc\nd\n' > "$T/repo/x.py"
 cat > "$T/bin/herdr" <<SH
 #!/bin/sh
 case "\$1 \$2" in
-  "agent list") [ -e "$T/away" ] && echo '{"result":{"agents":[{"pane_id":"p1","name":null,"agent":"pi","foreground_cwd":null,"cwd":"$T/other","agent_status":"idle"}]}}' && exit; echo '{"result":{"agents":[{"pane_id":"p1","agent":"pi","cwd":"$T/other","agent_status":"idle"},{"pane_id":"p2","agent":"claude","cwd":"$T/repo","agent_status":"idle"},{"pane_id":"me","agent":"pi","cwd":"$T/repo","agent_status":"idle"}]}}' ;;
+  "agent list") [ -e "$T/sibling" ] && echo '{"result":{"agents":[{"pane_id":"p3","agent":"pi","cwd":"$T/repo/.worktrees/w","agent_status":"idle"}]}}' && exit
+    [ -e "$T/away" ] && echo '{"result":{"agents":[{"pane_id":"p1","name":null,"agent":"pi","foreground_cwd":null,"cwd":"$T/other","agent_status":"idle"}]}}' && exit; echo '{"result":{"agents":[{"pane_id":"p1","agent":"pi","cwd":"$T/other","agent_status":"idle"},{"pane_id":"p2","agent":"claude","cwd":"$T/repo","agent_status":"idle"},{"pane_id":"me","agent":"pi","cwd":"$T/repo","agent_status":"idle"}]}}' ;;
   "agent prompt") [ -e "$T/refuse" ] && exit 1; printf '%s|%s' "\$3" "\$4" > "$T/sent" ;;
 esac
 SH
@@ -49,14 +50,40 @@ local ok, err = pcall(function()
   s = sent(); assert(s == "p2|.worktrees/w/y.py:1 これは何？", "worktree: " .. tostring(s))
   vim.cmd("enew"); vim.api.nvim_buf_set_name(0, "diffview://" .. T .. "/repo/.git/worktrees/w/abc123/src/a.py"); agent.ask()
   s = sent(); assert(s == "p2|.worktrees/w/src/a.py:1 (abc123) これは何？", "worktree の古い版: " .. tostring(s))
-  -- 同じリポジトリにいなければ、1 つだけでも確かめてから送る
+  -- 片づけた worktree の画面が残っていても、送れる
+  vim.cmd("enew"); vim.api.nvim_buf_set_name(0, "diffview://" .. T .. "/repo/.git/worktrees/gone/abc123/src/a.py")
+  vim.cmd.edit("y.py"); note(1, "残る画面"); agent.submit(); assert(sent(), "片づけた worktree の画面で止まった")
+  -- 別の worktree や別のリポジトリにしかいなければ、1 つだけでも確かめてから送る
   local asked = 0; vim.ui.select = function(l, _, cb) asked = asked + 1; cb(nil) end
   vim.fn.writefile({}, T .. "/away"); agent.ask()
   assert(asked == 1 and sent() == nil, "別のリポジトリに黙って送った")
+  vim.cmd.cd(T .. "/repo"); os.remove(T .. "/away"); vim.fn.writefile({}, T .. "/sibling"); agent.ask()
+  assert(asked == 2 and sent() == nil, "別の worktree に黙って送った")
 end)
 if not ok then io.stderr:write(tostring(err) .. "\n") end
 vim.cmd(ok and "qall!" or "cquit 1")
 LUA
 if out="$(cd "$T/repo" && env -u TMUX HOME="$T" XDG_STATE_HOME="$T/state" T="$T" HERDR_ENV=1 HERDR_PANE_ID=me PATH="$T/bin:$PATH" \
-  "$NVIM" --clean --headless --cmd "set rtp^=$ROOT/config/nvim" -l "$T/t.lua" 2>&1)"; then echo "acceptance nvim-agent: ok"
+  "$NVIM" --clean --headless --cmd "set rtp^=$ROOT/config/nvim" -l "$T/t.lua" 2>&1)"; then :
 else echo "FAIL Neovim からの送信: $out"; exit 1; fi
+
+# tmux: 本物の tmux で、エージェントの pane がコピーモードでも届く
+TMUXBIN="$(mise which tmux 2>/dev/null || command -v tmux)" || { echo "省いた Neovim から tmux への送信（tmux が無い）"; echo "acceptance nvim-agent: ok"; exit 0; }
+PATH="$(dirname "$TMUXBIN"):$PATH"; export TMUX_TMPDIR="$T"; unset TMUX TMUX_PANE
+cat > "$T/bin/pi" <<SH
+#!/bin/sh
+while IFS= read -r l; do echo "\$l" >> "$T/typed"; done
+SH
+chmod +x "$T/bin/pi"; cp "$(command -v bash)" "$T/bin/claude" # pane のコマンドの名前で見分けるので、名前が claude の実行ファイルで動かす
+tmux -f /dev/null new-session -d -c "$T/repo" "$T/bin/claude $T/bin/pi"; tmux copy-mode
+cat > "$T/m.lua" <<'LUA'
+vim.notify = function() end
+vim.cmd.edit("x.py"); vim.ui.input = function(_, cb) cb("届くか") end
+require("agent").ask(); vim.cmd("qall!")
+LUA
+(cd "$T/repo" && env -u HERDR_ENV TMUX="$(tmux display -p '#{socket_path}'),1,0" HOME="$T" XDG_STATE_HOME="$T/state" \
+  "$NVIM" --clean --headless --cmd "set rtp^=$ROOT/config/nvim" -l "$T/m.lua") >"$T/out" 2>&1
+i=0; while [ ! -s "$T/typed" ] && [ "$i" -lt 30 ]; do sleep 0.1; i=$((i + 1)); done
+tmux kill-server
+if [ "$(cat "$T/typed" 2>/dev/null)" = "x.py:1 届くか" ]; then echo "acceptance nvim-agent: ok"
+else echo "FAIL Neovim から tmux への送信: $(cat "$T/typed" "$T/out" 2>/dev/null)"; exit 1; fi

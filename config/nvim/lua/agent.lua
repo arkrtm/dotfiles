@@ -28,13 +28,16 @@ local function current()
   if rev == "worktrees" then -- <元>/.git/worktrees/<名前>/<版>/<パス>。worktree の場所は gitdir に書いてある
     local tree
     tree, rev, rel = rel:match("^([^/]+)/([^/]+)/(.+)$")
-    top = vim.fs.dirname(vim.trim(vim.fn.readfile(("%s/.git/worktrees/%s/gitdir"):format(top, tree))[1]))
+    local ok, link = pcall(vim.fn.readfile, ("%s/.git/worktrees/%s/gitdir"):format(top, tree))
+    if not ok then return name, nil end -- 片づけた worktree の画面が残っている
+    top = vim.fs.dirname(vim.trim(link[1]))
   end
   if top then return vim.fs.joinpath(top, rel), rev end
   return vim.fs.normalize(name), nil
 end
 
---- 送り先: 同じリポジトリで動いているもの（herdr か tmux から集める）。無ければ、ほかの全部と true
+--- 送り先を herdr か tmux から集める: 同じ worktree、元のチェックアウト、同じリポジトリ、ほかの全部の順に、いる所まで。
+--- 後の 2 つは別の作業のエージェントかもしれないので、確かめるときの見出しも返す
 local function targets()
   local found = {}
   if vim.env.HERDR_ENV == "1" then
@@ -52,22 +55,21 @@ local function targets()
     end
   end
   local cwd = vim.fn.getcwd()
-  for _, id in ipairs({ root, repo }) do -- 同じ worktree にいれば、それだけ
-    local here = id(cwd)
-    local same = vim.tbl_filter(function(t) return t.cwd ~= "" and id(t.cwd) == here end, found)
-    if #same > 0 then return same, false end
+  local common = repo(cwd)
+  for _, s in ipairs({ { root, root(cwd) }, { root, vim.fs.dirname(common) }, { repo, common, "送り先（別の worktree で作業中）" } }) do
+    local same = vim.tbl_filter(function(t) return t.cwd ~= "" and s[1](t.cwd) == s[2] end, found)
+    if #same > 0 then return same, s[3] end
   end
-  return found, true
+  return found, "送り先（このリポジトリにはいない）"
 end
 
 local function pick(cb)
-  local list, elsewhere = targets()
+  local list, confirm = targets()
   if #list == 0 then return vim.notify("エージェントが見つからない（herdr か tmux の中で、別の pane で起動する）", vim.log.levels.WARN) end
-  -- 別のリポジトリのエージェントには、1 つだけでも黙って送らない
-  if #list == 1 and not elsewhere then return cb(list[1]) end
+  if #list == 1 and not confirm then return cb(list[1]) end
   table.sort(list, function(a, b) return a.pane == chosen and b.pane ~= chosen end) -- 前に選んだものを先頭に
   vim.ui.select(list, {
-    prompt = elsewhere and "送り先（このリポジトリにはいない）" or "送り先",
+    prompt = confirm or "送り先",
     format_item = function(t) return ("%s  %s  %s %s"):format(t.name, t.pane, vim.fn.fnamemodify(t.cwd, ":~"), t.status) end,
   }, function(t)
     if t then chosen = t.pane; cb(t) end
