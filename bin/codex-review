@@ -81,8 +81,15 @@ case "${1:-}" in
       rdiff=""
       if [ "$how" = rebased ]; then
         # range-diff は claude の読み取り専用のコマンドに入らないので、ここで計算して渡す
-        range="上の range-diff（rebase の前と後の比較）"
+        range="上の range-diff（rebase の前と後の比較。対応の無いコミットは中身も付けた）"
         rdiff="$(git range-diff --no-color "$pfrom..$phead" "$from..$head")" || { echo "git range-diff が失敗したので、レビューしません" >&2; exit 1; }
+        # range-diff は、対応する前のコミットが無いもの（足した・大きく書き換えた）を件名だけで出すので、中身を足す
+        added="$(printf '%s\n' "$rdiff" | awk '$1 == "-:" && $3 == ">" { print $5 }')"
+        # shellcheck disable=SC2086 # コミットの並び
+        [ -z "$added" ] || rdiff="$rdiff
+
+前のコミットに対応しないコミットの中身:
+$(git show --no-color $added)" || { echo "git show が失敗したので、レビューしません" >&2; exit 1; }
         rdiff="
 git range-diff $pfrom..$phead $from..$head（ここから）
 $rdiff

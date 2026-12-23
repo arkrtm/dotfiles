@@ -177,6 +177,10 @@ adv g2; git rebase -q main; sed 's/^7$/7 /' f > f2 && mv f2 f; git commit -q -a 
 rm -f "$T/args"; sh "$CR" branch main
 grep -qF "git range-diff $mb1..$z1 $(git rev-parse main)..$z2" "$T/args" && ! once && asks high && grep -qF -- '-+7' "$T/args" && grep -qF '前回の「直す」' "$T/args" \
   && ok "rebase して中身も変えたら（空白だけでも）、range-diff で再レビュー" || ng "rebase と変更: $(cat "$T/args" 2>/dev/null)"
+# rebase して修正のコミットを足した: 足したコミットの中身も渡す
+adv g4; git rebase -q main; echo 足した修正 > fix.txt; git add fix.txt; git commit -q -m 'add fix'; z2="$(git rev-parse HEAD)"
+rm -f "$T/args"; sh "$CR" branch main
+grep -qF 'git range-diff' "$T/args" && grep -qxF '+足した修正' "$T/args" && ok "rebase してコミットを足したら、その中身も渡す" || ng "rebase とコミットの追加: $(cat "$T/args" 2>/dev/null)"
 # 前回が FAIL なら、差分が同じでも引き継がない
 r="$(ls "$d"/*-"$z2".md)"; printf '指摘 Z\nVERDICT: FAIL\n' > "$r"; adv g3; git rebase -q main
 rm -f "$T/args"; sh "$CR" branch main
