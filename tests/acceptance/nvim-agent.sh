@@ -4,7 +4,8 @@
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 NVIM="$(mise which nvim 2>/dev/null || command -v nvim)" || { echo "省いた Neovim からの送信（nvim が無い）"; exit 0; }
-T=""; trap 'trap "" HUP INT TERM; rm -rf ${T:+"$T"}' EXIT
+JQ="$(mise which jq 2>/dev/null || command -v jq)" || { echo "FAIL jq が無い（mise で入る）"; exit 1; }
+T=""; trap 'trap "" HUP INT TERM; [ -z "$T" ] || env -u TMUX TMUX_TMPDIR="$T" tmux kill-server 2>/dev/null || true; rm -rf ${T:+"$T"}' EXIT
 trap 'exit 1' HUP INT TERM
 T="$(trap '' HUP INT TERM; mktemp -d)"; T="$(cd "$T" && pwd -P)"
 mkdir -p "$T/bin"; for r in repo other; do git init -q "$T/$r"; done
@@ -13,7 +14,8 @@ printf 'a\nb\nc\nd\n' > "$T/repo/x.py"
 cat > "$T/bin/herdr" <<SH
 #!/bin/sh
 case "\$1 \$2" in
-  "agent list") [ -e "$T/sibling" ] && echo '{"result":{"agents":[{"pane_id":"p3","agent":"pi","cwd":"$T/repo/.worktrees/w","agent_status":"idle"}]}}' && exit
+  "agent list") [ -e "$T/parent" ] && echo '{"result":{"agents":[{"pane_id":"p4","agent":"claude","cwd":"$T","agent_status":"idle"}]}}' && exit
+    [ -e "$T/sibling" ] && echo '{"result":{"agents":[{"pane_id":"p3","agent":"pi","cwd":"$T/repo/.worktrees/w","agent_status":"idle"}]}}' && exit
     [ -e "$T/away" ] && echo '{"result":{"agents":[{"pane_id":"p1","name":null,"agent":"pi","foreground_cwd":null,"cwd":"$T/other","agent_status":"idle"}]}}' && exit; echo '{"result":{"agents":[{"pane_id":"p1","agent":"pi","cwd":"$T/other","agent_status":"idle"},{"pane_id":"p2","agent":"claude","cwd":"$T/repo","agent_status":"idle"},{"pane_id":"me","agent":"pi","cwd":"$T/repo","agent_status":"idle"}]}}' ;;
   "agent prompt") [ -e "$T/refuse" ] && exit 1; printf '%s|%s' "\$3" "\$4" > "$T/sent" ;;
 esac
@@ -59,6 +61,8 @@ local ok, err = pcall(function()
   assert(asked == 1 and sent() == nil, "別のリポジトリに黙って送った")
   vim.cmd.cd(T .. "/repo"); os.remove(T .. "/away"); vim.fn.writefile({}, T .. "/sibling"); agent.ask()
   assert(asked == 2 and sent() == nil, "別の worktree に黙って送った")
+  vim.fn.mkdir(T .. "/notes"); vim.cmd.cd(T .. "/notes"); vim.fn.writefile({}, T .. "/parent"); agent.ask()
+  assert(asked == 3 and sent() == nil, "git の外から、親ディレクトリのエージェントに黙って送った")
 end)
 if not ok then io.stderr:write(tostring(err) .. "\n") end
 vim.cmd(ok and "qall!" or "cquit 1")
@@ -70,12 +74,9 @@ else echo "FAIL Neovim からの送信: $out"; exit 1; fi
 # tmux: 本物の tmux で、エージェントの pane がコピーモードでも届く
 TMUXBIN="$(mise which tmux 2>/dev/null || command -v tmux)" || { echo "省いた Neovim から tmux への送信（tmux が無い）"; echo "acceptance nvim-agent: ok"; exit 0; }
 PATH="$(dirname "$TMUXBIN"):$PATH"; export TMUX_TMPDIR="$T"; unset TMUX TMUX_PANE
-cat > "$T/bin/pi" <<SH
-#!/bin/sh
-while IFS= read -r l; do echo "\$l" >> "$T/typed"; done
-SH
-chmod +x "$T/bin/pi"; cp "$(command -v bash)" "$T/bin/claude" # pane のコマンドの名前で見分けるので、名前が claude の実行ファイルで動かす
-tmux -f /dev/null new-session -d -c "$T/repo" "$T/bin/claude $T/bin/pi"; tmux copy-mode
+# pane のコマンドの名前で見分けるので、行を写すだけの実行ファイル（jq）を claude という名前で動かす
+cp "$JQ" "$T/bin/claude"
+tmux -f /dev/null new-session -d -c "$T/repo" "exec $T/bin/claude --unbuffered -Rr . > $T/typed"; tmux copy-mode
 cat > "$T/m.lua" <<'LUA'
 vim.notify = function() end
 vim.cmd.edit("x.py"); vim.ui.input = function(_, cb) cb("届くか") end
@@ -84,6 +85,5 @@ LUA
 (cd "$T/repo" && env -u HERDR_ENV TMUX="$(tmux display -p '#{socket_path}'),1,0" HOME="$T" XDG_STATE_HOME="$T/state" \
   "$NVIM" --clean --headless --cmd "set rtp^=$ROOT/config/nvim" -l "$T/m.lua") >"$T/out" 2>&1
 i=0; while [ ! -s "$T/typed" ] && [ "$i" -lt 30 ]; do sleep 0.1; i=$((i + 1)); done
-tmux kill-server
 if [ "$(cat "$T/typed" 2>/dev/null)" = "x.py:1 届くか" ]; then echo "acceptance nvim-agent: ok"
 else echo "FAIL Neovim から tmux への送信: $(cat "$T/typed" "$T/out" 2>/dev/null)"; exit 1; fi

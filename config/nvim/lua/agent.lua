@@ -56,7 +56,8 @@ local function targets()
   end
   local cwd = vim.fn.getcwd()
   local common = repo(cwd)
-  for _, s in ipairs({ { root, root(cwd) }, { root, vim.fs.dirname(common) }, { repo, common, "送り先（別の worktree で作業中）" } }) do
+  local main = vim.fs.basename(common) == ".git" and vim.fs.dirname(common) or nil -- 元のチェックアウト（git の外には無い）
+  for _, s in ipairs({ { root, root(cwd) }, { root, main }, { repo, common, "送り先（別の worktree で作業中）" } }) do
     local same = vim.tbl_filter(function(t) return t.cwd ~= "" and s[1](t.cwd) == s[2] end, found)
     if #same > 0 then return same, s[3] end
   end
