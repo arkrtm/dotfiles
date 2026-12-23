@@ -11,7 +11,7 @@ const run = (name, want, ...steps) => {
 	out = []; process.stdout.write = (s) => out.push(s);
 	for (const s of steps) if (typeof s === "number") now += s * 1000; else on[s]({}, ctx);
 	process.stdout.write = write;
-	if (JSON.stringify(out) !== JSON.stringify(want.map((m) => `\x1b]777;notify;pi: ${m};/a?b?c\x07`))) { fail = 1; console.log(`FAIL ${name}: ${JSON.stringify(out)}`); }
+	if (JSON.stringify(out) !== JSON.stringify(want.map((m) => (process.platform === "win32" ? "\x07" : `\x1b]777;notify;pi: ${m};/a?b?c\x07`)))) { fail = 1; console.log(`FAIL ${name}: ${JSON.stringify(out)}`); }
 };
 run("短い返事では鳴らさない", [], "session_start", "agent_start", 5, "agent_settled");
 run("長い作業の完了と入力待ち", ["入力待ち", "完了"], "agent_start", 20, "ui_prompt_start", 1, "ui_prompt_end", "agent_start", "agent_settled");

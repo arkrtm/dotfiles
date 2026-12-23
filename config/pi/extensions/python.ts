@@ -6,7 +6,7 @@ import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { type ExtensionAPI, truncateTail } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
-import { toPath } from "./guard.ts";
+import { toPath, WIN } from "./guard.ts";
 
 // 1 行 1 件の JSON を読んで実行し、終わりに合図を出す。最後が式ならその値も出す。子プロセスの出力も順番どおり混ざるよう、標準エラーは標準出力に重ねる
 const DRIVER = `
@@ -35,7 +35,8 @@ export default function python(pi: ExtensionAPI) {
 	let proc: ChildProcess | undefined;
 	const stop = () => {
 		// uv の子の Python も一緒に止める
-		if (proc?.pid) try { process.kill(-proc.pid, "SIGKILL"); } catch { /* もう終わっている */ }
+		if (proc?.pid && WIN) spawnSync("taskkill", ["/T", "/F", "/PID", String(proc.pid)], { windowsHide: true });
+		else if (proc?.pid) try { process.kill(-proc.pid, "SIGKILL"); } catch { /* もう終わっている */ }
 		proc = undefined;
 	};
 	pi.on("session_shutdown", stop);
@@ -57,7 +58,10 @@ export default function python(pi: ExtensionAPI) {
 			if (params.restart || params.packages?.length) stop();
 			if (!proc) {
 				const extra = (params.packages ?? []).flatMap((p) => ["--with", p]);
-				proc = spawn("uv", ["run", "--quiet", ...extra, "python", "-u", "-c", DRIVER], { cwd: ctx.cwd, detached: true, stdio: ["pipe", "pipe", "pipe"] });
+				proc = spawn("uv", ["run", "--quiet", ...extra, "python", "-u", "-c", DRIVER], {
+					cwd: ctx.cwd, stdio: ["pipe", "pipe", "pipe"],
+					...(WIN ? { windowsHide: true, env: { ...process.env, PYTHONUTF8: "1" } } : { detached: true }), // Windows の Python は、既定では端末の文字コードで書く
+				});
 				const started = proc;
 				started.stdout?.setEncoding("utf8"); started.stderr?.setEncoding("utf8"); // 読み取りの境目で文字を壊さない
 				started.on("close", () => { if (proc === started) stop(); }); // 落ちても、起動した子を残さない。次は新しく始める
@@ -80,7 +84,7 @@ export default function python(pi: ExtensionAPI) {
 				p.stdin?.write(`${JSON.stringify({ code: params.code, end })}\n`);
 			});
 			if (state !== "ok" && proc === p) stop();
-			const t = truncateTail(out.split(end)[0]);
+			const t = truncateTail(out.split(end)[0].replace(/\r\n/g, "\n"));
 			const text = [t.truncated ? `（長いので最後の ${t.outputLines} 行だけ）` : "", t.content.trimEnd() || "（出力なし）", state === "ok" ? "" : state].filter(Boolean).join("\n");
 			if (state !== "ok") throw new Error(text);
 			return { content: [{ type: "text", text }], details: {} };

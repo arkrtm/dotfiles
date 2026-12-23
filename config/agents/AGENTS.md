@@ -29,6 +29,7 @@
 - skill の呼び出し: CC は `/issue`、pi は `/skill:issue`、Codex は `$issue`
 - 選択肢での質問: CC は AskUserQuestion、pi は ask_user_question、Codex は選択肢に番号を付けて尋ねる
 - 会話の区切り: CC は `/clear`（herdr か tmux の中では handoff skill で自分で clear して続ける。外では `/clear` の後に「続けて」）、pi は区切りで compact ツールを使い、そのまま続ける、Codex は `/new`
+- ネイティブの Windows の pi: bash ツールは Git Bash で動く。人に実行を頼むコマンドは PowerShell の形で書く
 
 ## 規約
 
@@ -100,4 +101,5 @@ ls -t /mnt/c/Users/*/Pictures/Screenshots/*.png | head
 ```
 
 - ファイル名は `スクリーンショット YYYY-MM-DD HHMMSS.png`（保存時刻。空白を含むのでパスは引用する）。「さっきの 2 枚」なら新しい順に 2 枚。時刻の指定があればファイル名で探す
-- WSL 以外の端末にはスクショを見る手段が無い（どこからも転送していない）。そう伝える
+- ネイティブの Windows では `~/Pictures/Screenshots/*.png`
+- WSL 以外の端末（ネイティブの Windows を除く）にはスクショを見る手段が無い（どこからも転送していない）。そう伝える

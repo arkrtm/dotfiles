@@ -4,15 +4,16 @@
 // - 開いていなければ、pi を起動する。端末で開き直されたら、その pi は譲って終わるので、端末の方へつなぎ直す
 // つなぎ先が無い間は、端末で開かれるのを 1 秒ごとに見る。Paseo から何か頼まれたら、pi を起動する
 const { spawn } = require("node:child_process");
-const { closeSync, existsSync, openSync, readSync } = require("node:fs");
+const { closeSync, openSync, readSync } = require("node:fs");
 const { connect } = require("node:net");
+const { homedir } = require("node:os");
 const { join } = require("node:path");
 
 let args = process.argv.slice(2);
 const values = (name) => args.flatMap((a, i) => (a === name && args[i + 1] ? [args[i + 1]] : []));
 const plain = values("--mode")[0] !== "rpc" || args.includes("--no-session"); // 会話を持たない起動は、そのまま pi に渡す
 
-const extensions = values("--extension"), live = join(process.env.PI_CODING_AGENT_DIR || join(process.env.HOME, ".pi/agent"), "live");
+const extensions = values("--extension"), live = join(process.env.PI_CODING_AGENT_DIR || join(homedir(), ".pi/agent"), "live");
 let id = values("--session")[0] && sessionId(values("--session")[0]);
 let send; // つなぎ先に 1 行送る。無ければ undefined
 let child, socket, busy = false;
@@ -74,8 +75,8 @@ const resume = (file) => { args = args.filter((a, i) => !["--session", "--model"
 
 /** true: つながった、false: 端末で開いていない、undefined: 開いているのに答えない（Ctrl-Z で止めてあるなど） */
 const attach = () => new Promise((done) => {
-	const path = id && join(live, `${id.slice(-12)}.sock`);
-	if (!path || !existsSync(path)) return done(false);
+	if (!id) return done(false);
+	const name = id.slice(-12), path = process.platform === "win32" ? `\\\\.\\pipe\\pi-${name}` : join(live, `${name}.sock`); // paseo.ts と同じ名前
 	const s = connect(path, () => s.write(`${JSON.stringify({ type: "attach", extensions })}\n`));
 	const timer = setTimeout(() => { done(undefined); s.destroy(); }, 10_000);
 	s.on("error", () => {}).on("close", () => { clearTimeout(timer); if (socket === s) gone(); done(false); });
@@ -91,7 +92,7 @@ const attach = () => new Promise((done) => {
 });
 
 function start() {
-	const p = (child = spawn("pi", args, { stdio: plain ? "inherit" : ["pipe", "pipe", "inherit"] }));
+	const p = (child = spawn("pi", args, { stdio: plain ? "inherit" : ["pipe", "pipe", "inherit"], windowsHide: true }));
 	p.on("error", (e) => { console.error(e.message); process.exit(127); });
 	p.on("close", (code, signal) => {
 		if (plain || code !== 0) process.exit(signal ? 1 : code); // 落ちたことは Paseo に伝える

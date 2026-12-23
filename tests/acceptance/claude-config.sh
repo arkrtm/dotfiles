@@ -91,10 +91,6 @@ done
 check "dotfiles.tomlにグローバルの gitignore（config/git/ignore）がある" sh -c "printf '%s\n' \"\$1\" | grep -q '^config/git/ignore  *\.config/git/ignore\$'" _ "$links"
 check "config/git/ignore は .superpowers/ を除外する" grep -qx '\.superpowers/' "$ROOT/config/git/ignore"
 
-# ---- Windows には pi を置かない: windows/ に pi 向けの記述が無い
-git -C "$ROOT" grep -q -I -E '\b[P]i\b|\.p[i]/|bigpower[s]|/skil[l]:|pi-tinymemor[y]|yamlfi[x]|ask_user_questio[n]' -- windows .github/workflows/windows.yml; rc=$? # 1 = 一致なし、0 = 記述がある、ほかは実行の失敗
-check "windows/ に pi 向けの記述が無い（git grep が一致なしの 1 を返す。rc=${rc}）" [ "$rc" = 1 ]
-
 # ---- 指示と skill の規則が残っている。規則 1 つごとに、その規則の行だけにある語（コマンド・オプション・名前）を 2〜4 つ選び、
 #      どれか 1 行にすべてがそろうかを見る（ほかの行の語で通らない）。文の言い回しは見ない（言い換えでは落ちず、規則の行ごと消えたら落ちる）。
 #      規則を変えたら、ここの語も変える

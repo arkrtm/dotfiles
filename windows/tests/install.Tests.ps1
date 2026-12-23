@@ -28,6 +28,25 @@ BeforeDiscovery {
     @{ Src = 'config/agents/skills/wrap-up'; Dst = '.agents/skills/wrap-up' }
     @{ Src = 'config/agents/skills/grill'; Dst = '.agents/skills/grill' }
     @{ Src = 'config/agents/skills/reflect'; Dst = '.agents/skills/reflect' }
+    @{ Src = 'config/agents/AGENTS.md'; Dst = '.pi/agent/AGENTS.md' }
+    @{ Src = 'config/pi/mcp.json'; Dst = '.pi/agent/mcp.json' }
+    @{ Src = 'config/pi/subagents.json'; Dst = '.pi/agent/subagents.json' }
+    @{ Src = 'config/pi/web-search.json'; Dst = '.pi/agent/web-search.json' }
+    @{ Src = 'config/pi/web-search.json'; Dst = '.pi/web-search.json' }
+    @{ Src = 'config/pi/automode.json'; Dst = '.pi/agent/extensions/pi-automode/config.json' }
+    @{ Src = 'config/pi/extensions/context.ts'; Dst = '.pi/agent/extensions/context.ts' }
+    @{ Src = 'config/pi/extensions/japanese.ts'; Dst = '.pi/agent/extensions/japanese.ts' }
+    @{ Src = 'config/pi/extensions/python.ts'; Dst = '.pi/agent/extensions/python.ts' }
+    @{ Src = 'config/pi/extensions/guard.ts'; Dst = '.pi/agent/extensions/guard.ts' }
+    @{ Src = 'config/pi/extensions/paseo.ts'; Dst = '.pi/agent/extensions/paseo.ts' }
+    @{ Src = 'config/pi/extensions/status.ts'; Dst = '.pi/agent/extensions/status.ts' }
+    @{ Src = 'config/pi/extensions/footer.ts'; Dst = '.pi/agent/extensions/footer.ts' }
+    @{ Src = 'config/pi/themes/onedark.json'; Dst = '.pi/agent/themes/onedark.json' }
+    @{ Src = 'config/pi/agents/plan.md'; Dst = '.pi/agent/agents/plan.md' }
+    @{ Src = 'config/pi/agents/impl.md'; Dst = '.pi/agent/agents/impl.md' }
+    @{ Src = 'config/pi/agents/verify.md'; Dst = '.pi/agent/agents/verify.md' }
+    @{ Src = 'config/pi/agents/explore.md'; Dst = '.pi/agent/agents/explore.md' }
+    @{ Src = 'bin/pi-paseo'; Dst = '.local/bin/pi-paseo' }
     @{ Src = 'ssh/config'; Dst = '.ssh/config' }
     @{ Src = 'windows/powershell/profile.ps1'; Dst = 'Documents/PowerShell/profile.ps1' }
     @{ Src = 'windows/terminal/dotfiles.json'; Dst = 'AppData/Local/Microsoft/Windows Terminal/Fragments/dotfiles/dotfiles.json' }
@@ -1070,6 +1089,40 @@ Describe 'Add-UserPath' {
   It '今のプロセスの Path の先頭に展開した形で入れる' {
     $null = Add-UserPath @Dirs
     ($env:Path -split ';')[0..1] | Should -Be @("$env:USERPROFILE\.local\bin", "$env:LOCALAPPDATA\mise\shims")
+  }
+}
+
+Describe 'pi の設定' {
+  It 'pi のリンクは dotfiles.toml と同じ' {
+    $want = @(Select-String -LiteralPath (Join-Path $Root 'dotfiles.toml') -Pattern '^"~/(\.pi/[^"]+)" = "([^"]+)"' | ForEach-Object { "$($_.Matches[0].Groups[1].Value) $($_.Matches[0].Groups[2].Value)" } | Sort-Object)
+    $have = @(Select-String -LiteralPath (Join-Path $Root 'windows\install.ps1') -Pattern "Src = '([^']+)'; Dst = ""\`$H\\(\.pi\\[^""]+)""" | ForEach-Object { "$($_.Matches[0].Groups[2].Value -replace '\\', '/') $($_.Matches[0].Groups[1].Value)" } | Sort-Object)
+    $want.Count | Should -BeGreaterThan 10
+    $have | Should -Be $want
+  }
+  It 'install.ps1 は config/pi の設定に Windows の PATH を足したものを書き、package の版もそのまま入る' {
+    $j = Get-Content -Raw -LiteralPath (Join-Path $H '.pi\agent\settings.json') | ConvertFrom-Json
+    $src = Get-Content -Raw -LiteralPath (Join-Path $Root 'config\pi\settings.json') | ConvertFrom-Json
+    ($j.packages | ConvertTo-Json -Depth 9) | Should -BeExactly ($src.packages | ConvertTo-Json -Depth 9)
+    $j.defaultModel | Should -BeExactly $src.defaultModel
+    $j.shellCommandPrefix | Should -Match 'dotfiles/bin'
+  }
+  It 'Merge-JsonFile は端末のキーを残し、入れ子は中まで、配列は丸ごと元の値にし、2 回目は書かない' {
+    . (Join-Path $Root 'windows\install-lib.ps1')
+    $p = Join-Path $TestDrive 'pi\settings.json'; $a = Join-Path $TestDrive 'a.json'; $b = Join-Path $TestDrive 'b.json'
+    $null = New-Item -ItemType Directory -Path (Split-Path -Parent $p)
+    [IO.File]::WriteAllText($p, '{"mine":"2026-01-01T00:00:00Z","n":{"keep":1,"x":0},"l":[1,2,3]}')
+    [IO.File]::WriteAllText($a, '{"n":{"x":"日本<語>"},"l":[9],"z":1}')
+    [IO.File]::WriteAllText($b, '{"z":2,"nil":null}')
+    Merge-JsonFile -Path $p -Source $a, $b 6>$null | Should -BeTrue
+    ([Text.Json.Nodes.JsonNode]::Parse([IO.File]::ReadAllText($p))).ToJsonString() | Should -BeExactly ([Text.Json.Nodes.JsonNode]::Parse('{"mine":"2026-01-01T00:00:00Z","n":{"keep":1,"x":"日本<語>"},"l":[9],"z":2,"nil":null}')).ToJsonString()
+    Merge-JsonFile -Path $p -Source $a, $b | Should -BeFalse
+    @(Get-ChildItem -LiteralPath (Split-Path -Parent $p) -Filter '*.bak.*').Count | Should -Be 1
+  }
+  It 'Merge-JsonFile は読めない JSON を書き換えずに失敗する' {
+    . (Join-Path $Root 'windows\install-lib.ps1')
+    $p = Join-Path $TestDrive 'bad.json'; [IO.File]::WriteAllText($p, '{"a":')
+    { Merge-JsonFile -Path $p -Source (Join-Path $Root 'windows\pi\settings.json') } | Should -Throw
+    [IO.File]::ReadAllText($p) | Should -BeExactly '{"a":'
   }
 }
 

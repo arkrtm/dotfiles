@@ -16,7 +16,7 @@
 | 変更を読んで直させる | `/diff`（`Alt+S`。`pi-slopchop`）: 差分の行に `f` で「直す」、`d` で「説明して」を付け、`s` で入力欄に入れる。送る前に直せる |
 | 画面を短く保つ | `pi-tidy`: ツールの実行と思考を畳む。思考は 1 行、`bash` は最後の 3 行だけが、動いている間その場で流れる。終わった作業は全体が 1 行になる。クリックか `Ctrl+O` で開く |
 | 見た目 | `themes/onedark.json`（端末・Neovim と同じ配色）と `footer.ts`（モデル・ブランチ・未コミットの行数と、文脈・ChatGPT の 5 時間と週の枠を使った割合。安全の確認は、操作を止めたときか切れているときだけ出る） |
-| 完了と入力待ちの通知 | `status.ts`（tmux のウィンドウ名と、デスクトップ通知） |
+| 完了と入力待ちの通知 | `status.ts`（tmux のウィンドウ名と、デスクトップ通知。Windows Terminal ではベル） |
 | 脇道の質問 | `/btw 質問`（会話に残さない） |
 | Python | `python.ts`: 変数の残る Python と、`.py` を直した直後の `ruff` |
 | スマホからの操作 | `paseo.ts`: 端末で開いている pi を Paseo のアプリからも操作する（下） |
@@ -67,4 +67,4 @@ paseo daemon pair --relay      # 中継を有効にし、QR コードを出す�
 ## 限界
 
 - pi は起動した人の権限で動く。auto mode と guard は抑止で、隔離ではない（スクリプトの中のコマンドは見えない）。分類モデルは間違えることがあり、判定のたびに ChatGPT の枠を少し使う
-- Windows には置かない
+- Windows 本体では、`bash` ツールと `!` は Git Bash で動く。導入は [windows/README.md](../../windows/README.md)

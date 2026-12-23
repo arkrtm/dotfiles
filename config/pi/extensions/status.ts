@@ -3,6 +3,7 @@
  *
  * - tmux の中: ウィンドウ名に状態を出し、通知も送る（bin/agent-status）
  * - herdr の中: herdr の拡張（herdr integration install pi）に任せる
+ * - Windows Terminal: 端末のベル（OSC 777 を出さないため）
  * - どちらでもない端末: デスクトップ通知（OSC 777。Ghostty。ssh の先からも手元に届く）。短い返事では鳴らさない
  */
 import { spawn } from "node:child_process";
@@ -18,7 +19,7 @@ export default function status(pi: ExtensionAPI) {
 		if (tmux) {
 			if (ctx.hasUI) spawn("agent-status", [state, "pi"], { stdio: "ignore" }).on("error", () => {});
 		} else if (message && ctx.mode === "tui" && started && Date.now() - started > LONG) {
-			process.stdout.write(`\x1b]777;notify;pi: ${message};${ctx.cwd.replace(/[^ -:<-~]/g, "?")}\x07`);
+			process.stdout.write(process.platform === "win32" ? "\x07" : `\x1b]777;notify;pi: ${message};${ctx.cwd.replace(/[^ -:<-~]/g, "?")}\x07`);
 		}
 	};
 	pi.on("session_start", (_event, ctx) => set("idle", ctx));

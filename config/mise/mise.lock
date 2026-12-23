@@ -269,6 +269,10 @@ url = "https://github.com/earendil-works/pi/releases/download/v1.11.0/pi-linux-x
 checksum = "sha256:44628583b354ea6ed3652befc8fbedffdea637086cd845d2e10e8347f2436621"
 url = "https://github.com/earendil-works/pi/releases/download/v1.11.0/pi-darwin-arm64.tar.gz"
 
+[tools."github:earendil-works/pi"."platforms.windows-x64"]
+checksum = "sha256:551ef784e8cb1e9ad72fe0ba266302072517794e695db2463c1b6f5a39115811"
+url = "https://github.com/earendil-works/pi/releases/download/v1.11.0/pi-windows-x64.zip"
+
 [[tools."github:sxyazi/yazi"]]
 version = "26.9.1"
 backend = "github:sxyazi/yazi"

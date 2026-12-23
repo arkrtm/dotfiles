@@ -591,6 +591,45 @@ function Set-JsonMember {
   else { $Object | Add-Member -NotePropertyName $Name -NotePropertyValue $Value }
 }
 
+# JSON のオブジェクトを結合する: 入れ子のオブジェクトは中まで、ほかの値（配列も）は Source の値にする
+function Merge-JsonObject {
+  param([Parameter(Mandatory)][Text.Json.Nodes.JsonObject]$Target, [Parameter(Mandatory)][Text.Json.Nodes.JsonObject]$Source)
+  # 添字（$Target['x']）は PowerShell が解決できないので、メソッドで読み書きする
+  foreach ($kv in $Source.GetEnumerator()) {
+    $old = $Target.get_Item([string]$kv.Key)
+    if ($kv.Value -is [Text.Json.Nodes.JsonObject] -and $old -is [Text.Json.Nodes.JsonObject]) {
+      Merge-JsonObject -Target $old -Source $kv.Value
+    } else {
+      [Text.Json.Nodes.JsonNode]$new = $null
+      if ($null -ne $kv.Value) { $new = $kv.Value.DeepClone() } # $new = if … と書くと、配列がほどける
+      $Target.set_Item([string]$kv.Key, $new)
+    }
+  }
+}
+
+# 道具が自分でも書き込む JSON に、Source（後ろが優先）のキーを入れる。ほかのキーと並びは残す（dotfiles.toml の merge と同じ）。
+# 中身が変わるときだけ .bak.<時刻> に写してから書く。読めない JSON は書き換えずに失敗する。変わったら $true
+function Merge-JsonFile {
+  param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string[]]$Source)
+  $old = if (Test-Path -LiteralPath $Path) { [IO.File]::ReadAllText($Path) }
+  $json = [Text.Json.Nodes.JsonNode]::Parse($(if ("$old".Trim()) { $old } else { '{}' }))
+  if ($json -isnot [Text.Json.Nodes.JsonObject]) { throw "JSON のオブジェクトでない: $Path" }
+  $before = $json.ToJsonString()
+  foreach ($s in $Source) { Merge-JsonObject -Target $json -Source ([Text.Json.Nodes.JsonNode]::Parse([IO.File]::ReadAllText($s))) }
+  if ($null -ne $old -and $json.ToJsonString() -ceq $before) { return $false }
+  if ($null -ne $old) {
+    $bak = "$Path.bak.$(Get-BackupStamp)"
+    Copy-Item -LiteralPath $Path -Destination $bak
+    Write-Host "backup: $Path -> $bak"
+  }
+  $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $Path))
+  $o = [Text.Json.JsonSerializerOptions]::new()
+  $o.WriteIndented = $true
+  $o.Encoder = [Text.Encodings.Web.JavaScriptEncoder]::UnsafeRelaxedJsonEscaping
+  [IO.File]::WriteAllText($Path, ($json.ToJsonString($o) -replace "`r`n", "`n") + "`n", [Text.UTF8Encoding]::new($false))
+  $true
+}
+
 # PowerShell 7 の既定のプロファイル（Windows Terminal が自動で作るもの）
 $TerminalPwshGuid = '{574e775e-4f2a-5b96-ac1e-a2962a402336}'
 

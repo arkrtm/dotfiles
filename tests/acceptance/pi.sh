@@ -3,6 +3,7 @@
 # - config/pi の JSON が読め、パッケージの版が固定され、役の名前とモデルが揃い、モデルの提供元が guard.ts の許可の中にある
 # - guard.ts の判定（tests/pi/guard.mjs。node だけで動く）
 # - 本物の pi を RPC で偽のモデルのサーバーにつなぎ、自作の拡張と（PACKAGES=1 なら）package の振る舞いを見る（tests/pi/rpc.mjs。pi が無ければ省く）
+# Windows は Git Bash で動かす（シンボリックリンクを作れること）。端末と Paseo のつなぎは、NODE_PTY=<node-pty を入れたディレクトリ> で tests/pi/paseo-pty.mjs が見る
 #   sh tests/acceptance/pi.sh      失敗した項目と要約だけ
 #   V=1 sh tests/acceptance/pi.sh  通った項目も
 set -u
@@ -12,10 +13,31 @@ fail=0
 ok() { [ -n "${V:-}" ] && echo "ok   $1"; return 0; }
 ng() { echo "FAIL $1"; fail=1; }
 skip() { echo "省いた $1"; }
+install() { (cd "$H" && athome "$H" pi install "$1" > "$T/log" 2>&1) || { cat "$T/log"; return 1; }; }
 chk() { n="$1"; shift; if "$@"; then ok "$n"; else ng "$n"; fi; }
 
+case "$(uname -s)" in MINGW* | MSYS*)
+  win=1; export MSYS=winsymlinks:nativestrict ;;
+*) win="" ;; esac
+# HOME を <1> にする（Windows の pi と node は USERPROFILE を見る）
+athome() { h="$1"; shift; if [ -n "$win" ]; then HOME="$h" USERPROFILE="$(cygpath -w "$h")" "$@"; else HOME="$h" "$@"; fi; }
+# 偽の道具 <1>（sh のスクリプト）を起動できる形にする。Windows は .exe しか起動しないので、隣のスクリプトを sh で動かすだけの .exe を並べる
+fake() {
+  chmod +x "$1"
+  [ -n "$win" ] || return 0
+  [ -e "$T/fake.exe" ] || FAKE_SH="$(cygpath -w "$(command -v sh)")" FAKE_OUT="$(cygpath -w "$T/fake.exe")" powershell.exe -NoProfile -Command '
+    $src = "using System; using System.Diagnostics; class P { static int Main(string[] a) { string me = Process.GetCurrentProcess().MainModule.FileName; ProcessStartInfo i = new ProcessStartInfo(@SH@, (char)34 + me.Substring(0, me.Length - 4) + (char)34 + (char)32 + String.Join(((char)32).ToString(), a)); i.UseShellExecute = false; Process p = Process.Start(i); p.WaitForExit(); return p.ExitCode; } }"
+    Add-Type -TypeDefinition $src.Replace("@SH@", "@" + [char]34 + $env:FAKE_SH + [char]34) -OutputAssembly $env:FAKE_OUT -OutputType ConsoleApplication'
+  cp "$T/fake.exe" "$1.exe"
+}
+
 # HOME を替えると mise の shim が設定を読めないので、替える前に本物の場所を PATH の先頭に入れる
-for t in jq node pi; do p="$(mise which "$t" 2>/dev/null || command -v "$t")" && PATH="$(dirname "$p"):$PATH"; done
+for t in jq uv node pi; do
+  p="$(mise which "$t" 2>/dev/null || command -v "$t")" || continue
+  [ -z "$win" ] || p="$(cygpath -u "$p")"
+  PATH="$(dirname "$p"):$PATH"
+done
+[ -z "$win" ] || PATH="$ROOT/windows/posix/shims:$PATH" # jq は CR を付けない方を使う
 T=""; trap 'trap "" HUP INT TERM; rm -rf ${T:+"$T"}' EXIT
 trap 'exit 1' HUP INT TERM
 T="$(trap '' HUP INT TERM; mktemp -d)"
@@ -29,7 +51,7 @@ chk "web の検索は OpenAI だけ（中国の提供元も入っている packa
 for m in $(jq -r '.defaultProvider + "/", .enabledModels[]' "$P/settings.json") $(jq -r .autoMode.classifierModel "$P/automode.json") $(sed -n 's/^model: //p' "$P"/agents/*.md); do
   case " $allowed " in *" ${m%%/*} "*) ok "提供元は許可の中: $m" ;; *) ng "提供元が guard.ts の許可に無い: $m" ;; esac
 done
-v="$(sed -n 's|^"github:earendil-works/pi" = { version = "\([0-9.]*\)".*|\1|p' "$ROOT/config/mise/config.toml")"
+v="$(sed -n 's|^"github:earendil-works/pi" = "\([0-9.]*\)".*|\1|p' "$ROOT/config/mise/config.toml")"
 chk "CI の pi の版は mise と同じ（${v:-なし}）" grep -qF "pi-coding-agent@${v:-なし}" "$ROOT/.github/workflows/check.yml"
 for m in $(jq -r '.compaction.modelOverrides | keys[]' "$P/settings.json"); do chk "要約の設定のモデルを使っている: $m" jq -e --arg m "$m" '.enabledModels | index($m)' "$P/settings.json" >/dev/null; done
 for r in plan impl verify explore; do chk "役の名前: $r" grep -qx "name: $r" "$P/agents/$r.md"; done
@@ -37,7 +59,7 @@ for r in plan impl verify explore; do chk "役の名前: $r" grep -qx "name: $r"
 # 拡張は TypeScript のまま読むので、型を外せる node（22.18 以降）が要る
 if node -e 'process.exit(process.features.typescript ? 0 : 1)' 2>/dev/null; then
   mkdir "$T/real"; ln -s real "$T/g" # HOME がリンクでも守る
-  o="$(HOME="$T/g" NODE_NO_WARNINGS=1 node "$ROOT/tests/pi/guard.mjs" "$P/extensions/guard.ts" 2>&1)" && ok "guard の判定" || ng "guard の判定: $o"
+  o="$(athome "$T/g" env NODE_NO_WARNINGS=1 node "$ROOT/tests/pi/guard.mjs" "$P/extensions/guard.ts" 2>&1)" && ok "guard の判定" || ng "guard の判定: $o"
   [ -z "${V:-}" ] || printf '%s\n' "$o"
   o="$(NODE_NO_WARNINGS=1 node "$ROOT/tests/pi/status.mjs" "$P/extensions/status.ts" 2>&1)" && ok "通知の判定" || ng "通知の判定: $o"
 else skip "guard と通知の判定（TypeScript を読める node が無い）"
@@ -47,7 +69,7 @@ if command -v pi >/dev/null 2>&1 && command -v node >/dev/null 2>&1; then
   # 指定したモデルを、固定した版の pi が知っている（無い名前でも pi は起動する）。ログインしていない提供元は一覧に出ないので、偽のログインを置く
   mkdir "$T/pihome"
   printf '%s' '{"openai-codex":{"type":"oauth","access":"x","refresh":"x","expires":9999999999999}}' > "$T/pihome/auth.json"
-  HOME="$T" PI_CODING_AGENT_DIR="$T/pihome" PI_OFFLINE=1 pi --list-models gpt 2>&1 | awk '{ print $1 "/" $2, $3 }' > "$T/models"
+  athome "$T" env PI_CODING_AGENT_DIR="$T/pihome" PI_OFFLINE=1 pi --list-models gpt 2>&1 | awk '{ print $1 "/" $2, $3 }' > "$T/models"
   for m in $(jq -r '.defaultProvider + "/" + .defaultModel, .enabledModels[]' "$P/settings.json") $(jq -r .autoMode.classifierModel "$P/automode.json") $(sed -n 's/^model: //p' "$P"/agents/*.md); do
     chk "pi が知っているモデル: $m" grep -q "^$m " "$T/models"
   done
@@ -58,7 +80,8 @@ if command -v pi >/dev/null 2>&1 && command -v node >/dev/null 2>&1; then
   ln -s "$P"/extensions/*.ts "$A/extensions/"; ln -s "$P/themes" "$A/themes"; ln -s "$P/agents" "$A/agents"
   jq '.packages = [] | del(.enabledModels)' "$P/settings.json" > "$A/settings.json" # パッケージの取得はしない（ネットワーク無し）
   ln -s "$ROOT/bin/integrate-hook" "$ROOT/bin/integrate" "$ROOT/bin/japanese-check" "$ROOT/bin/pi-paseo" "$H/bin/"
-  printf '#!/bin/sh\necho "a.py:1:1: F401 unused"; exit 1\n' > "$H/bin/ruff"; chmod +x "$H/bin/ruff"
+  printf '#!/bin/sh\necho "a.py:1:1: F401 unused"; exit 1\n' > "$H/bin/ruff"; fake "$H/bin/ruff"
+  if [ -n "$win" ]; then ln -s "$ROOT" "$H/dotfiles"; fi
   # PACKAGES=1: 本物の package（npm と GitHub から取る）も入れて、一緒に動くことと auto mode の判定を見る。CI が使う
   if [ -n "${PACKAGES:-}" ]; then
     mkdir -p "$A/extensions/pi-automode"; ln -s "$P/subagents.json" "$A/"
@@ -67,10 +90,11 @@ if command -v pi >/dev/null 2>&1 && command -v node >/dev/null 2>&1; then
     jq 'del(.enabledModels)' "$P/settings.json" > "$A/settings.json"; sed 's|^model: .*|model: openai/mock|' "$P/agents/explore.md" > "$T/explore.md"
     rm "$A/agents"; mkdir "$A/agents"; mv "$T/explore.md" "$A/agents/"
     for p in $(jq -r '.packages[] | if type == "object" then .source else . end' "$P/settings.json"); do
-      chk "package を取得できる: $p" sh -c 'cd "$1" && HOME="$1" pi install "$2" >"$1/log" 2>&1 || { cat "$1/log"; exit 1; }' _ "$H" "$p"
+      chk "package を取得できる: $p" install "$p"
     done
   else skip "package を入れた pi の検査（PACKAGES=1 で動かす。ネットワークが要る）"
   fi
+  if [ -n "$win" ]; then jq -s '.[0] * .[1]' "$A/settings.json" "$ROOT/windows/pi/settings.json" > "$T/s.json" && mv "$T/s.json" "$A/settings.json"; fi
   # 偽の tinymemory: 引数と標準入力を saved に残す。save-fails があれば失敗する
   cat > "$H/bin/tinymemory" <<'SH'
 #!/bin/sh
@@ -78,11 +102,15 @@ if command -v pi >/dev/null 2>&1 && command -v node >/dev/null 2>&1; then
 { echo "$*"; cat; } > "$HOME/saved"
 echo "Saved 20260101-000000-abcd (session, project: x) → /x"
 SH
-  chmod +x "$H/bin/tinymemory"
+  fake "$H/bin/tinymemory"
   (cd "$H/repo" && git init -q && git remote add origin https://example.invalid/x.git && echo SECRET_VALUE > .env)
-  o="$(cd "$H/repo" && HOME="$H" PATH="$H/bin:$PATH" GIT_CONFIG_GLOBAL=/dev/null TMUX_PANE='' NODE_NO_WARNINGS=1 node "$ROOT/tests/pi/rpc.mjs" "$H/repo" 2>&1)" \
+  o="$(cd "$H/repo" && athome "$H" env PATH="$H/bin:$PATH" GIT_CONFIG_GLOBAL=/dev/null TMUX_PANE='' NODE_NO_WARNINGS=1 node "$ROOT/tests/pi/rpc.mjs" "$H/repo" 2>&1)" \
     && ok "pi を動かした振る舞い" || ng "pi を動かした振る舞い: $o"
   if [ -n "${V:-}" ]; then printf '%s\n' "$o"; else printf '%s\n' "$o" | grep '^省いた'; fi
+  if [ -n "${NODE_PTY:-}" ]; then
+    o="$(cd "$H/repo" && athome "$H" env PATH="$H/bin:$PATH" node "$ROOT/tests/pi/paseo-pty.mjs" "$H/repo" "$ROOT/bin/pi-paseo" "$NODE_PTY" 2>&1)" \
+      && ok "端末の pi と Paseo のつなぎ" || ng "端末の pi と Paseo のつなぎ: $o"
+  fi
 else skip "pi を動かす検査（pi か node が無い）"
 fi
 

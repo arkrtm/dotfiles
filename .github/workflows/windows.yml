@@ -1,4 +1,4 @@
-# windows/ の検査（Pester。windows/README.md）。windows-latest は Pester 5 があり管理者で動くので、シンボリックリンクを作れる
+# windows/ の検査（Pester。windows/README.md）と、本物の pi の検査。windows-latest は Pester 5 があり管理者で動くので、シンボリックリンクを作れる
 name: windows
 on:
   pull_request:
@@ -15,3 +15,29 @@ jobs:
       - run: git config --global core.autocrlf input
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - run: pwsh -NoProfile -File windows/tests/run.ps1
+  pi:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - run: git config --global core.autocrlf input
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # install.ps1 と同じリンク・lock・関数で入れて、shims から起動できること
+      - shell: pwsh
+        run: |
+          pwsh -NoProfile -File windows/install.ps1 -LinksOnly
+          if ($LASTEXITCODE) { exit 1 }
+          . ./windows/install-lib.ps1
+          $v = [regex]::Match((Get-Content -Raw windows/install.ps1), "MiseVersion = '([^']+)'").Groups[1].Value
+          Invoke-WebRequest "https://github.com/jdx/mise/releases/download/$v/mise-$v-windows-x64.zip" -OutFile "$env:RUNNER_TEMP/mise.zip"
+          Expand-Archive "$env:RUNNER_TEMP/mise.zip" "$env:RUNNER_TEMP/mise"
+          $mise = (Get-ChildItem "$env:RUNNER_TEMP/mise" -Recurse -Filter mise.exe)[0].FullName
+          Split-Path $mise | Out-File -Append $env:GITHUB_PATH
+          "$env:LOCALAPPDATA\mise\shims" | Out-File -Append $env:GITHUB_PATH
+          Install-MiseTools -Mise $mise -Dotfiles $PWD -HomeDir $HOME
+          & "$env:LOCALAPPDATA\mise\shims\pi.exe" --version
+          if ($LASTEXITCODE) { exit 1 }
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - run: npm install --prefix "$env:RUNNER_TEMP/pty" node-pty@1.1.0
+      - shell: bash
+        run: PACKAGES=1 NODE_PTY="$RUNNER_TEMP/pty" sh tests/acceptance/pi.sh

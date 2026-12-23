@@ -1,0 +1,3 @@
+{
+  "shellCommandPrefix": "export PATH=\"$HOME/dotfiles/windows/posix/shims:$HOME/dotfiles/bin:$PATH\""
+}

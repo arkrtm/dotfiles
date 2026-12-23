@@ -8,11 +8,14 @@
  *
  * 抑止であって隔離ではない（pi は起動した人の権限で動く）。Bash は、コマンドの位置の語と、実在するパスの語だけを見る。
  */
-import { spawnSync } from "node:child_process";
+import { spawnSync, type SpawnSyncOptionsWithStringEncoding } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+
+export const WIN = process.platform === "win32";
 
 /** 使ってよい提供元。anthropic は、従量課金（API・追加利用）になるので入れない。足すときは、送信先の国と、仕事のコードの扱い（学習への利用）を確かめる */
 export const ALLOWED_PROVIDERS = ["openai", "openai-codex", "github-copilot"];
@@ -20,10 +23,10 @@ export const ALLOWED_PROVIDERS = ["openai", "openai-codex", "github-copilot"];
 // コマンドの位置（行頭・区切り・$( の後）。前に付く環境変数・sudo・command などは飛ばす
 const AT = String.raw`(?:^|[;&|(\n\x60{]|\b(?:then|do|else)\s)\s*(?:(?:\w+=\S*|sudo|command|exec|env|time|nohup)\s+)*(?:\S*/)?`;
 const DENY: [RegExp, string][] = [
-	[new RegExp(`${AT}git\\s+(?:-[cC]\\s*\\S+\\s+|--?[\\w-]+(?:=\\S+)?\\s+)*push\\b`), "git push は使わない。統合は integrate で行う"],
-	[new RegExp(`${AT}gh\\s+pr\\s+merge\\b`), "gh pr merge は使わない。統合は integrate で行い、PR のマージは人がする"],
-	[new RegExp(`${AT}integrate\\s[^;&|\\n]*--human-approved`), "integrate --human-approved は人が実行する。理由を書いて頼む"],
-	[new RegExp(`${AT}integrate\\s+setup\\s[^;&|\\n]*--force`), "integrate setup --force は人が端末で実行する"],
+	[new RegExp(`${AT}git(?:\\.exe)?\\s+(?:-[cC]\\s*\\S+\\s+|--?[\\w-]+(?:=\\S+)?\\s+)*push\\b`), "git push は使わない。統合は integrate で行う"],
+	[new RegExp(`${AT}gh(?:\\.exe)?\\s+pr\\s+merge\\b`), "gh pr merge は使わない。統合は integrate で行い、PR のマージは人がする"],
+	[new RegExp(`${AT}integrate(?:\\.\\w+)?\\s[^;&|\\n]*--human-approved`), "integrate --human-approved は人が実行する。理由を書いて頼む"],
+	[new RegExp(`${AT}integrate(?:\\.\\w+)?\\s+setup\\s[^;&|\\n]*--force`), "integrate setup --force は人が端末で実行する"],
 ];
 
 export function deniedCommand(command: string): string | undefined {
@@ -35,32 +38,40 @@ export function commandsInCode(code: string): string {
 	return code.replace(/['"]\s*,\s*['"]/g, " ").replace(/['"]+/g, "\n");
 }
 
+/** Windows では、区切りを / にそろえ、Git Bash の /c/… を C:/… に直す */
+function slash(p: string): string {
+	return WIN ? p.replace(/\\/g, "/").replace(/^\/([a-z])(?=\/|$)/i, "$1:/") : p;
+}
+
 export function toPath(p: string, cwd: string): string {
-	const abs = resolve(cwd, p.replace(/^@/, "").replace(/^(~|\$HOME|\$\{HOME\})(?=\/|$)/, homedir()));
+	const abs = resolve(cwd, slash(p.replace(/^@/, "")).replace(/^(~|\$HOME|\$\{HOME\}|\$USERPROFILE)(?=\/|$)/, () => homedir()));
 	try {
-		return realpathSync(abs); // リンクの先で判定する
+		return slash(realpathSync.native(abs)); // リンクの先で判定する。Windows の短い名前（USER~1）と大文字小文字も、本当の名前になる
 	} catch {
-		return abs;
+		return slash(abs);
 	}
 }
 
+/** 比べるための形。Windows は名前の大文字小文字を区別しない */
+const same = (p: string) => (WIN ? slash(p).toLowerCase() : p);
+
 /** ホームの下なら、ホームからのパス。ホームがリンクのとき、toPath はリンクの先を返すので両方と比べる */
 function inHome(path: string): string | undefined {
-	const home = [homedir(), toPath("~", "/")].find((h) => path.startsWith(`${h}/`));
-	return home && path.slice(home.length + 1);
+	const p = same(path), home = [homedir(), toPath("~", "/")].map(same).find((h) => p.startsWith(`${h}/`));
+	return home && p.slice(home.length + 1);
 }
 
 export function isSecret(path: string): boolean {
-	const name = basename(path);
+	const name = basename(same(path));
 	if (/^\.env(\..+)?$/.test(name)) return !/^\.env\.(example|sample|template)$/.test(name);
 	if (/\.(pem|key|p12|pfx)$/.test(name)) return true;
-	return /^(\.ssh|\.aws|\.kube|\.config\/gh)(\/|$)|^(\.codex\/auth|\.pi\/agent\/(mcp-)?auth|\.claude\/\.credentials)\.json$/.test(
+	return /^(\.ssh|\.aws|\.kube|\.config\/gh|appdata\/roaming\/github cli)(\/|$)|^(\.codex\/auth|\.pi\/agent\/(mcp-)?auth|\.claude\/\.credentials)\.json$/.test(
 		inHome(path) ?? "",
 	);
 }
 
 export function isProtected(path: string): boolean {
-	return (inHome(path) ?? "").startsWith(".config/integrate/") || /\/(\.git|[^/]+\.git)\/codex-review\//.test(path);
+	return (inHome(path) ?? "").startsWith(".config/integrate/") || /\/(\.git|[^/]+\.git)\/codex-review\//.test(same(path));
 }
 
 /** コマンドの語のうち、実在する秘密のファイルを指すもの */
@@ -72,8 +83,22 @@ export function secretInCommand(command: string, cwd: string): string | undefine
 	});
 }
 
+let bash: string | undefined;
+/** Git for Windows の bash.exe。pi が使うものと同じく、git.exe の場所から探す（PATH の bash は WSL のことがある） */
+export function gitBash(): string {
+	return (bash ??= `${spawnSync("git", ["--exec-path"], { encoding: "utf8", windowsHide: true }).stdout?.replace(/\/(mingw|ucrt|clang)\w*\/[^]*$/, "")}/bin/bash.exe`);
+}
+
+/** dotfiles の bin/ のコマンドを動かす。Windows はシェルスクリプトを直接起動できないので、Claude Code のフックと同じ windows/posix/hook に渡す */
+export function runBin(name: string, args: string[], options: Omit<SpawnSyncOptionsWithStringEncoding, "encoding">) {
+	const o = { ...options, encoding: "utf8" as const, windowsHide: true };
+	if (!WIN) return spawnSync(name, args, o);
+	const here = dirname(realpathSync(fileURLToPath(import.meta.url))); // リンクの先 = リポジトリの config/pi/extensions
+	return spawnSync(gitBash(), [slash(join(here, "../../../windows/posix/hook")), name, ...args], o);
+}
+
 function integrateHook(kind: "session-start" | "pre-edit", input: object) {
-	return spawnSync("integrate-hook", [kind], { input: JSON.stringify(input), encoding: "utf8", timeout: 15_000 });
+	return runBin("integrate-hook", [kind], { input: JSON.stringify(input), timeout: 15_000 });
 }
 
 export default function guard(pi: ExtensionAPI) {

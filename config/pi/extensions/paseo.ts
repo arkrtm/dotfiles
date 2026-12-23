@@ -2,7 +2,7 @@
  * paseo: 端末で開いている pi を、スマホの Paseo のアプリからも同じまま操作できるようにする。
  *
  * Paseo は `pi --mode rpc --session <ファイル>` を起動する。そのままでは同じ会話を 2 つの pi が書き、食い違う。
- * そこで端末の pi は ~/.pi/agent/live/<セッション>.sock で待ち、Paseo から呼ばれる bin/pi-paseo が、開いている会話ならここへつなぐ。
+ * そこで端末の pi は ~/.pi/agent/live/<セッション>.sock（Windows は名前付きパイプ）で待ち、Paseo から呼ばれる bin/pi-paseo が、開いている会話ならここへつなぐ。
  * 逆に、Paseo が起動した pi の会話を端末で開くと、そちらは手が空いていれば終わって、端末の pi に譲る。
  *
  * - 話すのは pi の RPC のうち Paseo が使う分だけ。確認と質問は両方に出し、先に答えた方を使う
@@ -17,6 +17,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { type ExtensionAPI, type ExtensionCommandContext, type ExtensionContext, getAgentDir } from "@earendil-works/pi-coding-agent";
+import { gitBash, WIN } from "./guard.ts";
 
 type Json = Record<string, any>;
 type Handler = (event: any, ctx: any) => unknown;
@@ -237,7 +238,8 @@ export default function paseo(pi: ExtensionAPI) {
 		const dir = join(getAgentDir(), "live");
 		mkdirSync(dir, { recursive: true, mode: 0o700 });
 		chmodSync(dir, 0o700);
-		path = join(dir, `${now.sessionManager.getSessionId().slice(-12)}.sock`);
+		const name = now.sessionManager.getSessionId().slice(-12);
+		path = WIN ? `\\\\.\\pipe\\pi-${name}` : join(dir, `${name}.sock`); // bin/pi-paseo と同じ名前
 		const taken = await new Promise<boolean>((done) => {
 			const s = connect(path).on("error", () => done(false)); // 待っている pi はいない
 			s.on("connect", () => {
@@ -251,7 +253,7 @@ export default function paseo(pi: ExtensionAPI) {
 			if (now.mode === "tui") now.ui.notify("この会話は別の pi が開いている（別の端末か、Paseo のアプリで作業中）。両方で続けると食い違うので、向こうが終わってから開き直す", "warning");
 			return;
 		}
-		rmSync(path, { force: true }); // 落ちた pi が残したもの
+		if (!WIN) rmSync(path, { force: true }); // 落ちた pi が残したもの
 		server = createServer(accept).on("error", (e) => now.ui.notify(`Paseo から操作できない: ${e.message}`, "warning")).listen(path);
 		server.unref();
 	});
@@ -292,20 +294,21 @@ export default function paseo(pi: ExtensionAPI) {
 			const file = now.sessionManager.getSessionFile();
 			if (!server || !file) return now.ui.notify("この会話は Paseo に出せない（保存しないセッションか、別の pi が開いている）", "warning");
 			const run = async (...a: string[]) => {
-				const r = await pi.exec("paseo", a, { timeout: 60_000 }).catch((e) => ({ code: 1, stdout: "", stderr: String(e) }));
+				// Windows の paseo は .cmd で、直接は起動できない。npm が並べて置く sh 用の方を Git Bash で動かす
+				const r = await pi.exec(...((WIN ? [gitBash(), ["-c", 'exec paseo "$@"', "paseo", ...a]] : ["paseo", a]) as [string, string[]]), { timeout: 60_000 }).catch((e) => ({ code: 1, stdout: "", stderr: String(e) }));
 				if (r.code !== 0) throw new Error((r.stderr || r.stdout).trim() || "paseo が無い（入れ方は config/pi/README.md）");
 				return r.stdout;
 			};
 			try {
 				await run("daemon", "start"); // 動いていれば何もしない
 				// paseo daemon config は API キーを [redacted] と伏せて返す。それを書き戻すとキーが消えるので、ファイルを直接読み書きする
-				const home = (process.env.PASEO_HOME?.trim() || "~/.paseo").replace(/^~(?=\/|$)/, homedir());
+				const home = (process.env.PASEO_HOME?.trim() || "~/.paseo").replace(/^~(?=[\\/]|$)/, () => homedir());
 				const saved = realpathSync(join(home, "config.json")); // リンクなら実体の方を書き換える
 				const config = JSON.parse(readFileSync(saved, "utf8"));
 				config.agents ??= {};
 				const providers = (config.agents.providers ??= {});
 				if (!providers.pi?.command) { // Paseo が pi の代わりに、端末の pi につなぐ pi-paseo を起動するようにする
-					providers.pi = { ...providers.pi, command: [join(homedir(), ".local/bin/pi-paseo")] };
+					providers.pi = { ...providers.pi, command: [...(WIN ? ["node"] : []), join(homedir(), ".local/bin/pi-paseo")] };
 					writeFileSync(`${saved}.pi`, `${JSON.stringify(config, null, 2)}\n`, { mode: 0o600 });
 					renameSync(`${saved}.pi`, saved);
 					await run("reload");

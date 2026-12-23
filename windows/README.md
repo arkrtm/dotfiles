@@ -1,6 +1,6 @@
 # windows
 
-ネイティブの Windows（WSL ではない）で mac / linux と同じ環境を作る。設定は共通のファイルへのシンボリックリンクなので、開発者モードが要る。シェルは PowerShell 7.4 以上、端末は Windows Terminal、Claude Code は herdr の中で動かす。`install.ps1` が変えるのはユーザーの領域と HKCU だけで、管理者は要らない。
+ネイティブの Windows（WSL ではない）で mac / linux と同じ環境を作る。設定は共通のファイルへのシンボリックリンクなので、開発者モードが要る。シェルは PowerShell 7.4 以上、端末は Windows Terminal、Claude Code と pi は herdr の中で動かす。`install.ps1` が変えるのはユーザーの領域と HKCU だけで、管理者は要らない。
 
 ## 新しい PC での導入
 
@@ -81,7 +81,10 @@ $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [En
     ```
     - 確かめる: `claude plugin list` に superpowers・tinymemory・ponytail がある
 11. Claude Code の最初の起動 — 人がやる（理由: ログインとフックの承認）。新しいタブで `herdr` を開き、その中で `claude` を起動してログインし、フックを承認する。Claude desktop を使っているなら再起動する（ユーザー環境変数は新しいプロセスから効く）
-12. 確かめる — 人がやる（理由: 新しいタブを開いて見る）。Windows Terminal で新しいタブを開く（PowerShell 7 で開き、フォントが無いという警告が出ない）。そのタブで:
+12. pi（主に使うエージェント。`config/pi/README.md`）— 人がやる（理由: ログイン）。新しいタブで `pi` を起動し（初回に package を取得する）、`/login` で ChatGPT にログインし、`/mcp` で linear を認可する。herdr を使うなら、その前にエージェントが `herdr integration install pi` を実行する
+    - 確かめる: `pi --version` が動き、pi の中で `!command -v integrate` が `dotfiles/bin/integrate` を出す
+    - スマホからも操作するなら、`config/pi/README.md` の「モバイル」の手順を PowerShell で行う。入れるコマンドだけは `npm install -g --prefix "$HOME\.local\bin" --ignore-scripts @getpaseo/cli@<そこにある版>`（Windows の npm は prefix の直下にコマンドを置くので、Path にある場所にする）
+13. 確かめる — 人がやる（理由: 新しいタブを開いて見る）。Windows Terminal で新しいタブを開く（PowerShell 7 で開き、フォントが無いという警告が出ない）。そのタブで:
     ```powershell
     $PSVersionTable.PSVersion                                        # 7.4 以上
     $env:STARSHIP_SHELL                                              # pwsh（プロファイルの starship が効いている）
@@ -113,6 +116,6 @@ Pester 5 が要る（`Install-PSResource Pester -Scope CurrentUser`）。本物�
 ## 仕組み
 
 - 何をどこに置くかは `install.ps1` の先頭の表。`-LinksOnly` でリンクだけ
-- `config/` を共有し、違うものだけ `windows/` に置く: Claude Code の設定・指示・ステータスライン、herdr、PowerShell のプロファイル、Windows Terminal。共通の側を変えたら、こちらも合わせる（検査が違いを見る）
+- `config/` を共有し、違うものだけ `windows/` に置く: Claude Code の設定・指示・ステータスライン、pi の設定の追加分、herdr、PowerShell のプロファイル、Windows Terminal。共通の側を変えたら、こちらも合わせる（検査が違いを見る）
 - `bin/` のコマンドは Git Bash で動かす。`windows/bin` のラッパーが、PATH の `git.exe` の場所から `bash.exe` を探す。Claude Code が Git Bash を見つけられないときは、ユーザー環境変数 `CLAUDE_CODE_GIT_BASH_PATH` に `bash.exe` のパスを書く
 - `windows/` は LF（`.cmd` だけ CRLF）

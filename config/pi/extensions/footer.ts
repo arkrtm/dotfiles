@@ -10,7 +10,7 @@
 import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { join, sep as slash } from "node:path";
 import { type ExtensionAPI, type ExtensionContext, getAgentDir, type Theme } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 
@@ -82,7 +82,7 @@ export default function footer(pi: ExtensionAPI) {
 			const dim = (s: string) => theme.fg("dim", s), sep = dim(" │ ");
 			const m = ctx.model, home = homedir();
 			const branch = data.getGitBranch(), name = pi.getSessionName();
-			const cwd = ctx.cwd === home || ctx.cwd.startsWith(`${home}/`) ? `~${ctx.cwd.slice(home.length)}` : ctx.cwd;
+			const cwd = ctx.cwd === home || ctx.cwd.startsWith(home + slash) ? `~${ctx.cwd.slice(home.length)}` : ctx.cwd;
 			const top = [
 				`${theme.fg("text", `${ICON.model} ${m?.id ?? "no model"}`)}${m?.reasoning ? ` ${dim(ctx.thinkingLevel)}` : ""}`,
 				theme.fg("accent", `${ICON.dir} ${cwd}`),

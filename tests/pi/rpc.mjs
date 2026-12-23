@@ -126,7 +126,7 @@ if (spawnSync("uv", ["--version"]).status === 0) await session("openai/mock", as
 	chk("python: 時間切れで止め、次は新しい Python", /時間切れ/.test(r[3]) && r[4] === "False", why);
 	chk("python: guard が code も見る", /統合は integrate で行う/.test(r[9]), why);
 	const pid = Number(/PID (\d+)/.exec(r[7])?.[1]);
-	const alive = () => { const s = spawnSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" }).stdout.trim(); return s !== "" && !s.startsWith("Z"); };
+	const alive = () => { if (process.platform === "win32") try { return process.kill(pid, 0); } catch { return false; } const s = spawnSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" }).stdout.trim(); return s !== "" && !s.startsWith("Z"); };
 	for (let i = 0; i < 40 && alive(); i++) await sleep(50);
 	chk("python: 落ちたら、起動した子も止める", pid > 0 && !alive(), `${pid} ${why.slice(-500)}`);
 	if (pid > 0 && alive()) process.kill(pid);
@@ -235,6 +235,13 @@ if (spawnSync("tmux", ["-V"]).status === 0) {
 	q.kill(); stopTmux();
 	process.off("uncaughtExceptionMonitor", stopTmux);
 } else console.log("省いた paseo の検査（tmux が無い）");
+
+if (process.platform === "win32") await session("openai/mock", async ({ send, settled }) => {
+	reply = (t) => (results(t).length ? { text: "おわり" } : { tools: [["bash", { command: "command -v integrate codex-review jq" }]] });
+	send({ type: "prompt", message: "どこ" }); await settled();
+	const r = results(requests.at(-1))[0];
+	chk("Windows: bash ツールから dotfiles のコマンドを呼べる", /dotfiles\/bin\/integrate\n.*dotfiles\/bin\/codex-review\n.*posix\/shims\/jq/.test(r), r);
+});
 
 if (process.env.PACKAGES) {
 	// 検索の制限は、設定をどこから読む端末でも効く

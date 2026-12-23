@@ -1,7 +1,7 @@
 ﻿#Requires -Version 7.4
 # dotfiles セットアップ（ネイティブ Windows。管理者は不要、シンボリックリンクに開発者モードが要る。何度実行しても安全）
 #   pwsh -File windows/install.ps1 [-LinksOnly] [-HomeDir <path>]
-# -LinksOnly: リンクと ponytail の band だけ作って終わる（windows/tests が一時ホームで使う）
+# -LinksOnly: リンクと ponytail の band と pi の設定だけ作って終わる（windows/tests が一時ホームで使う）
 # -HomeDir:   配置先のホーム（既定は %USERPROFILE%）。違うホームを渡すと AppData・Documents もその下にする
 [CmdletBinding()]
 param(
@@ -75,6 +75,26 @@ $Links = @(
   @{ Src = 'config/agents/skills/wrap-up'; Dst = "$H\.agents\skills\wrap-up"; Dir = $true }
   @{ Src = 'config/agents/skills/grill'; Dst = "$H\.agents\skills\grill"; Dir = $true }
   @{ Src = 'config/agents/skills/reflect'; Dst = "$H\.agents\skills\reflect"; Dir = $true }
+  # pi（dotfiles.toml と同じ。herdr が extensions に自分のファイルを書くので、ディレクトリごとリンクしない）
+  @{ Src = 'config/agents/AGENTS.md'; Dst = "$H\.pi\agent\AGENTS.md" }
+  @{ Src = 'config/pi/mcp.json'; Dst = "$H\.pi\agent\mcp.json" }
+  @{ Src = 'config/pi/subagents.json'; Dst = "$H\.pi\agent\subagents.json" }
+  @{ Src = 'config/pi/web-search.json'; Dst = "$H\.pi\agent\web-search.json" }
+  @{ Src = 'config/pi/web-search.json'; Dst = "$H\.pi\web-search.json" }
+  @{ Src = 'config/pi/automode.json'; Dst = "$H\.pi\agent\extensions\pi-automode\config.json" }
+  @{ Src = 'config/pi/extensions/context.ts'; Dst = "$H\.pi\agent\extensions\context.ts" }
+  @{ Src = 'config/pi/extensions/japanese.ts'; Dst = "$H\.pi\agent\extensions\japanese.ts" }
+  @{ Src = 'config/pi/extensions/python.ts'; Dst = "$H\.pi\agent\extensions\python.ts" }
+  @{ Src = 'config/pi/extensions/guard.ts'; Dst = "$H\.pi\agent\extensions\guard.ts" }
+  @{ Src = 'config/pi/extensions/paseo.ts'; Dst = "$H\.pi\agent\extensions\paseo.ts" }
+  @{ Src = 'config/pi/extensions/status.ts'; Dst = "$H\.pi\agent\extensions\status.ts" }
+  @{ Src = 'config/pi/extensions/footer.ts'; Dst = "$H\.pi\agent\extensions\footer.ts" }
+  @{ Src = 'config/pi/themes/onedark.json'; Dst = "$H\.pi\agent\themes\onedark.json" }
+  @{ Src = 'config/pi/agents/plan.md'; Dst = "$H\.pi\agent\agents\plan.md" }
+  @{ Src = 'config/pi/agents/impl.md'; Dst = "$H\.pi\agent\agents\impl.md" }
+  @{ Src = 'config/pi/agents/verify.md'; Dst = "$H\.pi\agent\agents\verify.md" }
+  @{ Src = 'config/pi/agents/explore.md'; Dst = "$H\.pi\agent\agents\explore.md" }
+  @{ Src = 'bin/pi-paseo'; Dst = "$H\.local\bin\pi-paseo" }
   @{ Src = 'ssh/config'; Dst = "$H\.ssh\config" }
   # CurrentUserAllHosts（pwsh のどのホストでも読む）
   @{ Src = 'windows/powershell/profile.ps1'; Dst = "$Documents\PowerShell\profile.ps1" }
@@ -89,6 +109,11 @@ foreach ($l in $Links) {
 Invoke-Step $StepLog 'ponytail の band' {
   $band = Join-Path $H '.claude\.ponytail-band'
   if (-not (Get-PathEntry $band)) { [IO.File]::WriteAllText($band, "off`n", [Text.UTF8Encoding]::new($false)) }
+}
+
+# pi の設定は結合する（pi も書き込むため）。windows/pi/settings.json は Windows だけの値（bash ツールの PATH）
+Invoke-Step $StepLog 'pi の設定' {
+  $null = Merge-JsonFile -Path (Join-Path $H '.pi\agent\settings.json') -Source (Join-Path $DOTFILES 'config\pi\settings.json'), (Join-Path $DOTFILES 'windows\pi\settings.json')
 }
 
 # リンク配置だけを検査したい時（windows/tests）はここで終わる（失敗があれば一覧と終了コード 1）
