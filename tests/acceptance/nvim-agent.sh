@@ -12,7 +12,7 @@ printf 'a\nb\nc\nd\n' > "$T/repo/x.py"
 cat > "$T/bin/herdr" <<SH
 #!/bin/sh
 case "\$1 \$2" in
-  "agent list") echo '{"result":{"agents":[{"pane_id":"p1","agent":"pi","cwd":"$T/other","agent_status":"idle"},{"pane_id":"p2","agent":"claude","cwd":"$T/repo","agent_status":"idle"},{"pane_id":"me","agent":"pi","cwd":"$T/repo","agent_status":"idle"}]}}' ;;
+  "agent list") [ -e "$T/away" ] && echo '{"result":{"agents":[{"pane_id":"p1","name":null,"agent":"pi","foreground_cwd":null,"cwd":"$T/other","agent_status":"idle"}]}}' && exit; echo '{"result":{"agents":[{"pane_id":"p1","agent":"pi","cwd":"$T/other","agent_status":"idle"},{"pane_id":"p2","agent":"claude","cwd":"$T/repo","agent_status":"idle"},{"pane_id":"me","agent":"pi","cwd":"$T/repo","agent_status":"idle"}]}}' ;;
   "agent prompt") [ -e "$T/refuse" ] && exit 1; printf '%s|%s' "\$3" "\$4" > "$T/sent" ;;
 esac
 SH
@@ -35,9 +35,18 @@ local ok, err = pcall(function()
   os.remove(T .. "/refuse"); agent.submit()
   local s = sent()
   assert(s and s:find("^p2|") and s:find("1. x.py:4 `c`\n   理由は？", 1, true) and not s:find("2. ", 1, true), "送った中身: " .. tostring(s))
+  -- Neovim の中の編集でずれても追う（近くに同じ行があっても、書いた行を追う）
+  vim.api.nvim_buf_set_lines(0, 0, -1, false, { "x", "}", "y", "}" })
+  note(2, "閉じ"); vim.api.nvim_buf_set_lines(0, 0, 0, false, { "1", "2" })
+  note(4, "閉じ 2"); agent.submit(); s = sent()
+  assert(s and s:find("1. x.py:4 `}`\n   閉じ 2", 1, true) and not s:find("2. ", 1, true), "編集の後: " .. tostring(s))
   agent.submit(); assert(sent() == nil, "送った後に指摘が残っている")
   vim.api.nvim_win_set_cursor(0, { 1, 0 }); say = "これは何？"; agent.ask()
   s = sent(); assert(s == "p2|x.py:1 これは何？", "聞く: " .. tostring(s))
+  -- 同じリポジトリにいなければ、1 つだけでも確かめてから送る
+  local asked = 0; vim.ui.select = function(l, _, cb) asked = asked + 1; cb(nil) end
+  vim.fn.writefile({}, T .. "/away"); agent.ask()
+  assert(asked == 1 and sent() == nil, "別のリポジトリに黙って送った")
 end)
 if not ok then io.stderr:write(tostring(err) .. "\n") end
 vim.cmd(ok and "qall!" or "cquit 1")

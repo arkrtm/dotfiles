@@ -3,8 +3,8 @@ local M = {}
 
 local ns = vim.api.nvim_create_namespace("agent-review")
 local KINDS = { claude = true, codex = true, pi = true }
-local notes = {} -- { path, label, first, last, code, text }
-local chosen ---@type string? 複数のエージェントがいるときに選んだ pane
+local notes = {} -- { path, rev, first, last, code, text, buf, mark }
+local chosen ---@type string? 前に選んだ pane
 
 local function run(cmd, stdin)
   local ok, p = pcall(vim.system, cmd, { text = true, stdin = stdin })
@@ -23,11 +23,11 @@ local function current()
   return vim.fs.normalize(name), nil
 end
 
---- 送り先: 同じリポジトリで動いているものを先に、herdr か tmux から集める
+--- 送り先: 同じリポジトリで動いているもの（herdr か tmux から集める）。無ければ、ほかの全部と true
 local function targets()
   local found = {}
   if vim.env.HERDR_ENV == "1" then
-    local ok, res = pcall(vim.json.decode, run({ "herdr", "agent", "list" }) or "")
+    local ok, res = pcall(vim.json.decode, run({ "herdr", "agent", "list" }) or "", { luanil = { object = true } })
     for _, a in ipairs(ok and res.result.agents or {}) do
       if a.pane_id ~= vim.env.HERDR_PANE_ID then
         found[#found + 1] = { mux = "herdr", pane = a.pane_id, name = a.name or a.agent or "agent", cwd = a.foreground_cwd or a.cwd or "", status = a.agent_status }
@@ -42,18 +42,18 @@ local function targets()
   end
   local here = root(vim.fn.getcwd())
   local same = vim.tbl_filter(function(t) return t.cwd ~= "" and root(t.cwd) == here end, found)
-  return #same > 0 and same or found
+  if #same > 0 then return same, false end
+  return found, true
 end
 
 local function pick(cb)
-  local list = targets()
-  for _, t in ipairs(list) do
-    if t.pane == chosen then return cb(t) end
-  end
+  local list, elsewhere = targets()
   if #list == 0 then return vim.notify("エージェントが見つからない（herdr か tmux の中で、別の pane で起動する）", vim.log.levels.WARN) end
-  if #list == 1 then return cb(list[1]) end
+  -- 別のリポジトリのエージェントには、1 つだけでも黙って送らない
+  if #list == 1 and not elsewhere then return cb(list[1]) end
+  table.sort(list, function(a, b) return a.pane == chosen and b.pane ~= chosen end) -- 前に選んだものを先頭に
   vim.ui.select(list, {
-    prompt = "送り先",
+    prompt = elsewhere and "送り先（このリポジトリにはいない）" or "送り先",
     format_item = function(t) return ("%s  %s  %s %s"):format(t.name, t.pane, vim.fn.fnamemodify(t.cwd, ":~"), t.status) end,
   }, function(t)
     if t then chosen = t.pane; cb(t) end
@@ -120,6 +120,11 @@ end
 
 local function draw(buf)
   if not vim.api.nvim_buf_is_loaded(buf) then return end
+  -- Neovim の中の編集でずれた分は extmark が追っているので、消す前に読む
+  for _, n in ipairs(notes) do
+    local pos = n.buf == buf and n.mark and vim.api.nvim_buf_get_extmark_by_id(buf, ns, n.mark, {})[1]
+    if pos then n.last, n.first = pos + 1 + n.last - n.first, pos + 1 end
+  end
   vim.api.nvim_buf_clear_namespace(buf, ns, 0, -1)
   local path, rev = vim.api.nvim_buf_call(buf, current)
   local lines
@@ -129,18 +134,20 @@ local function draw(buf)
       local at = locate(n, lines)
       if at then
         n.last, n.first = at + n.last - n.first, at
-        vim.api.nvim_buf_set_extmark(buf, ns, at - 1, 0, { virt_text = { { "  ▎" .. n.text, "DiagnosticInfo" } } })
+        n.buf, n.mark = buf, vim.api.nvim_buf_set_extmark(buf, ns, at - 1, 0, { virt_text = { { "  ▎" .. n.text, "DiagnosticInfo" } } })
       end
     end
   end
 end
 
+--- 指摘の位置を今の中身に合わせて描き直す。位置を使う前にも呼ぶ
 local function redraw()
-  for _, w in ipairs(vim.api.nvim_list_wins()) do draw(vim.api.nvim_win_get_buf(w)) end
+  for _, b in ipairs(vim.api.nvim_list_bufs()) do draw(b) end
 end
 
 --- 今の行（選択範囲）に指摘を書く。同じ行にあれば直す。空にすると消す
 function M.note()
+  redraw()
   local path, rev = current()
   local first, last = range()
   local code = vim.api.nvim_buf_get_lines(0, first - 1, first, false)[1] or ""
@@ -167,6 +174,7 @@ end
 
 function M.submit()
   if #notes == 0 then return vim.notify("指摘が無い（<leader>an で書く）") end
+  redraw()
   pick(function(t)
     if send(t, M.render(notes, t.cwd)) then notes = {}; redraw() end
   end)
@@ -174,6 +182,7 @@ end
 
 --- 指摘の一覧を quickfix に出す
 function M.list()
+  redraw()
   vim.fn.setqflist({}, " ", {
     title = "レビューの指摘",
     items = vim.tbl_map(function(n) return { filename = n.path, lnum = n.first, end_lnum = n.last, text = n.text } end, notes),
