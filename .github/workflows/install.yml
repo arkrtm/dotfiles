@@ -4,6 +4,9 @@ on:
   pull_request:
   push:
     branches: [main, "claude/**"] # claude/ は Claude Code のクラウドのセッションが push する
+concurrency: # 新しい push が来たら古い方をやめる（mac のランナーは待ちが長い）
+  group: install-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
