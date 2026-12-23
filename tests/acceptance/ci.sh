@@ -14,7 +14,7 @@ check() { m="$1"; shift; if "$@" >/dev/null 2>&1; then ok "$m"; else ng "$m"; fi
 W="$ROOT/.github/workflows/check.yml"
 check "ワークフロー .github/workflows/check.yml がある" [ -f "$W" ]
 check "pull_request で走る" grep -qE '^  pull_request:' "$W"
-check "main への push で走る" grep -qE '^    branches: \[main\]$' "$W"
+check "main への push で走る" grep -qE '^    branches: \[main[],]' "$W"
 check "sh scripts/check を実行する（成否は終了コード）" grep -qE '^      - run: sh scripts/check$' "$W"
 
 # ---- 全ワークフローの不変条件

@@ -13,6 +13,6 @@
 | `config/nvim` | `sh tests/nvim.sh` |
 | `config/pi/extensions` | `sh tests/acceptance/pi.sh`（pi のある端末で） |
 | プラグインの宣言・permissions・`config/claude/README.md` の手順 | `LIVE=1 sh tests/acceptance/claude-config.sh` |
-| `windows/` | `pwsh -NoProfile -File windows/tests/run.ps1`（Windows だけ。CI でも動く） |
+| `windows/` | `pwsh -NoProfile -File windows/tests/run.ps1`（Windows だけ） |
 
-CI は `scripts/check` と Windows の検査だけ。表のほかの検査は CI に無いので、統合の前に Linux か mac の端末で通す。
+CI は `scripts/check`・`install-nosudo.sh`・mac への導入と Neovim・pi の検査・Windows の検査を走らせる（`LIVE=1` だけは無い）。手元で通せない検査は、統合の前に CI で通す。

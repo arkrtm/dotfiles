@@ -1,0 +1,28 @@
+# install.sh を本当に最後まで実行する（道具の取得を含む）: sudo の無い Debian と、mac
+name: install
+on:
+  pull_request:
+  push:
+    branches: [main, "claude/**"] # claude/ は Claude Code のクラウドのセッションが push する
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: sh tests/install-nosudo.sh
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # 失敗を warning で済ませる手順があるので、warning も失敗にする
+      - run: |
+          sh install.sh 2>&1 | tee install.log
+          tail -n 1 install.log | grep -qx 'done.' && ! grep -i 'warning' install.log
+      - run: sh install.sh # 何度実行しても安全
+      - run: |
+          PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
+          sh tests/nvim.sh && sh tests/acceptance/nvim-agent.sh && sh tests/acceptance/handoff.sh && sh tests/acceptance/pi.sh

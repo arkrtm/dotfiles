@@ -3,7 +3,7 @@ name: windows
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "claude/**"] # claude/ は Claude Code のクラウドのセッションが push する
 permissions:
   contents: read
 jobs:
