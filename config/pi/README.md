@@ -42,6 +42,7 @@ herdr integration install pi   # herdr を使う端末だけ
 ```sh
 npm install -g --prefix ~/.local --ignore-scripts @getpaseo/cli@0.22.4
 paseo daemon set-password      # QR コードが漏れても入れないようにする
+paseo daemon start             # 止まったままでも QR コードは出るが、読むと timeout になる
 paseo daemon pair --relay      # 中継を有効にし、QR コードを出す。スマホのアプリで読む
 ```
 
