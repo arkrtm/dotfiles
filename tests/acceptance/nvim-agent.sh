@@ -7,7 +7,8 @@ NVIM="$(mise which nvim 2>/dev/null || command -v nvim)" || { echo "省いた Ne
 T=""; trap 'trap "" HUP INT TERM; rm -rf ${T:+"$T"}' EXIT
 trap 'exit 1' HUP INT TERM
 T="$(trap '' HUP INT TERM; mktemp -d)"; T="$(cd "$T" && pwd -P)"
-mkdir -p "$T/bin" "$T/repo/.git" "$T/other/.git"
+mkdir -p "$T/bin"; for r in repo other; do git init -q "$T/$r"; done
+git -C "$T/repo" -c user.name=x -c user.email=x@x commit -q --allow-empty -m x; git -C "$T/repo" worktree add -q "$T/repo/.worktrees/w"
 printf 'a\nb\nc\nd\n' > "$T/repo/x.py"
 cat > "$T/bin/herdr" <<SH
 #!/bin/sh
@@ -43,6 +44,11 @@ local ok, err = pcall(function()
   agent.submit(); assert(sent() == nil, "送った後に指摘が残っている")
   vim.api.nvim_win_set_cursor(0, { 1, 0 }); say = "これは何？"; agent.ask()
   s = sent(); assert(s == "p2|x.py:1 これは何？", "聞く: " .. tostring(s))
+  -- worktree から: 元のチェックアウトのエージェントに、そこから見た場所で送る。レビュー画面の古い版も
+  vim.cmd.cd(T .. "/repo/.worktrees/w"); vim.cmd.edit("y.py"); agent.ask()
+  s = sent(); assert(s == "p2|.worktrees/w/y.py:1 これは何？", "worktree: " .. tostring(s))
+  vim.cmd("enew"); vim.api.nvim_buf_set_name(0, "diffview://" .. T .. "/repo/.git/worktrees/w/abc123/src/a.py"); agent.ask()
+  s = sent(); assert(s == "p2|.worktrees/w/src/a.py:1 (abc123) これは何？", "worktree の古い版: " .. tostring(s))
   -- 同じリポジトリにいなければ、1 つだけでも確かめてから送る
   local asked = 0; vim.ui.select = function(l, _, cb) asked = asked + 1; cb(nil) end
   vim.fn.writefile({}, T .. "/away"); agent.ask()

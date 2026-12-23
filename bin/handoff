@@ -12,7 +12,8 @@ inside() { [ -n "$pane" ]; }
 # send <文>: pane のエージェントに入力として送る
 send() {
   case "$pane" in
-    %*) printf '%s' "$1" | tmux load-buffer -b handoff - && tmux paste-buffer -p -d -b handoff -t "$pane" && sleep 0.5 && tmux send-keys -t "$pane" Enter ;;
+    %*) tmux copy-mode -q -t "$pane" # 人が遡って読んでいると、Enter がコピーモードに取られる
+      printf '%s' "$1" | tmux load-buffer -b "handoff$pane" - && tmux paste-buffer -p -d -b "handoff$pane" -t "$pane" && sleep 0.5 && tmux send-keys -t "$pane" Enter ;;
     *) herdr agent prompt "$pane" "$1" ;;
   esac >/dev/null 2>&1 9>&-
 }

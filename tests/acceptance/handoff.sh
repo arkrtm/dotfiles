@@ -154,8 +154,9 @@ SH
   tmux set -p @agent_pane waiting; d0="$(done_lines)"
   TMUX="$sock" TMUX_PANE="$p" handoff "tmux の続き" >/dev/null 2>&1; sleep 0.5
   [ ! -s "$T/typed" ] && ok "tmux: 承認の確認の後でも、ターンが終わるまで待つ" || ng "tmux: 作業中に送った: $(cat "$T/typed")"
+  tmux copy-mode # 人が遡って読んでいる
   tmux set -p @agent_pane 'done'; settle "$d0"
-  [ "$(sed -n 1p "$T/typed")" = /clear ] && sed -n 2p "$T/typed" | grep -q '^\[handoff .*tmux の続き' && ok "tmux: /clear と続きを送る" || ng "tmux: $(cat "$T/typed" 2>/dev/null) $(tail -n 2 "$XDG_STATE_HOME/handoff.log")"
+  [ "$(sed -n 1p "$T/typed")" = /clear ] && sed -n 2p "$T/typed" | grep -q '^\[handoff .*tmux の続き' && ok "tmux: コピーモードでも /clear と続きを送る" || ng "tmux: $(cat "$T/typed" 2>/dev/null) $(tail -n 2 "$XDG_STATE_HOME/handoff.log")"
   tmux kill-server
 else skip "tmux の中の handoff（tmux が無い）"
 fi

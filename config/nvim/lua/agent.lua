@@ -15,10 +15,21 @@ end
 
 local function root(dir) return vim.fs.root(dir, ".git") or dir end
 
+--- 同じリポジトリかを比べる印（worktree はどれも同じになる）
+local function repo(dir)
+  local out = run({ "git", "-C", dir, "rev-parse", "--path-format=absolute", "--git-common-dir" })
+  return out and vim.trim(out) or dir
+end
+
 --- 今のバッファのパスと、レビュー画面の古い版ならその版
 local function current()
   local name = vim.api.nvim_buf_get_name(0)
   local top, rev, rel = name:match("^diffview://(.-)/%.git/([^/]+)/(.+)$")
+  if rev == "worktrees" then -- <元>/.git/worktrees/<名前>/<版>/<パス>。worktree の場所は gitdir に書いてある
+    local tree
+    tree, rev, rel = rel:match("^([^/]+)/([^/]+)/(.+)$")
+    top = vim.fs.dirname(vim.trim(vim.fn.readfile(("%s/.git/worktrees/%s/gitdir"):format(top, tree))[1]))
+  end
   if top then return vim.fs.joinpath(top, rel), rev end
   return vim.fs.normalize(name), nil
 end
@@ -40,9 +51,12 @@ local function targets()
       if KINDS[cmd] then found[#found + 1] = { mux = "tmux", pane = pane, name = cmd, cwd = cwd, status = "" } end
     end
   end
-  local here = root(vim.fn.getcwd())
-  local same = vim.tbl_filter(function(t) return t.cwd ~= "" and root(t.cwd) == here end, found)
-  if #same > 0 then return same, false end
+  local cwd = vim.fn.getcwd()
+  for _, id in ipairs({ root, repo }) do -- 同じ worktree にいれば、それだけ
+    local here = id(cwd)
+    local same = vim.tbl_filter(function(t) return t.cwd ~= "" and id(t.cwd) == here end, found)
+    if #same > 0 then return same, false end
+  end
   return found, true
 end
 
@@ -65,6 +79,7 @@ local function send(t, text)
   if t.mux == "herdr" then
     ok = run({ "herdr", "agent", "prompt", t.pane, text })
   else
+    run({ "tmux", "copy-mode", "-q", "-t", t.pane }) -- 遡って読んでいると、Enter がコピーモードに取られる
     ok = run({ "tmux", "load-buffer", "-b", "nvim-agent", "-" }, text)
       and run({ "tmux", "paste-buffer", "-p", "-d", "-b", "nvim-agent", "-t", t.pane })
     if ok then vim.wait(200); ok = run({ "tmux", "send-keys", "-t", t.pane, "Enter" }) end
