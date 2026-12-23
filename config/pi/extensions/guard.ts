@@ -14,8 +14,8 @@ import { homedir } from "node:os";
 import { basename, resolve } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
-/** 使ってよい提供元。足すときは、送信先の国と、仕事のコードの扱い（学習への利用）を確かめる */
-export const ALLOWED_PROVIDERS = ["openai", "openai-codex", "github-copilot", "anthropic"];
+/** 使ってよい提供元。anthropic は、従量課金（API・追加利用）になるので入れない。足すときは、送信先の国と、仕事のコードの扱い（学習への利用）を確かめる */
+export const ALLOWED_PROVIDERS = ["openai", "openai-codex", "github-copilot"];
 
 // コマンドの位置（行頭・区切り・$( の後）。前に付く環境変数・sudo・command などは飛ばす
 const AT = String.raw`(?:^|[;&|(\n\x60{]|\b(?:then|do|else)\s)\s*(?:(?:\w+=\S*|sudo|command|exec|env|time|nohup)\s+)*(?:\S*/)?`;

@@ -21,7 +21,7 @@ pi          # 初回に package を取得する。/login で ChatGPT（openai-co
 herdr integration install pi   # herdr を使う端末だけ
 ```
 
-- Claude を pi で使うなら、サブスクのログインではなく Anthropic の API キーを使う（サブスクの枠を pi から使うことは、Anthropic が明確には認めていない）
+- pi から Anthropic のモデルは使わない（guard が止める）。API は従量課金で、サブスクの枠を pi から使うことは Anthropic が明確には認めていない。Claude は Claude Code（`claude`・`claude -p`）で使う
 - 提供元を足すときは、送信先の国と、仕事のコードの扱い（学習への利用）を確かめてから `guard.ts` の `ALLOWED_PROVIDERS` に足す
 
 ## モバイル（VPN なし・別のネットワークから）
