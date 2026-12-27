@@ -1,7 +1,7 @@
 {
   "version": "1.0",
   "server": { "host": "127.0.0.1", "port": 8000, "auto_start_on_launch": false },
-  "memory": { "prefill_memory_guard": true, "memory_guard_tier": "balanced" },
+  "memory": { "prefill_memory_guard": true, "memory_guard_tier": "aggressive" },
   "scheduler": { "max_concurrent_requests": 2 },
   "cache": { "enabled": true, "ssd_cache_max_size": "20GB" }
 }

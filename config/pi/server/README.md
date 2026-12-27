@@ -39,6 +39,7 @@ origin のあるリポジトリを編集させるには、先に一度 `integrat
 - 4 bit 版（`oQ4e-mtp`、約 21 GiB）は、Docker の VM と同居すると 32 GB に収まらない
 - Qwen4-35B-A3B は使わない。日本語の答えに英語や中国語が混ざる（この mac で 8 件中 7 件。Qwen3.6 は 0 件）。量子化していない本家のものでも同じ報告がある
 - 考える量は選べず、考える（`high`）か考えない（`off`）かだけ
+- `memory_guard_tier` は `aggressive`。`balanced` では、Docker の VM（6 GB）と並べると、短い発言でも `prefill_memory_exceeded` で断られた。それでも出るときは、この mac のブラウザなどを閉じるか、VM のメモリを減らす
 - MTP（投機的な生成）は切ってある。メモリが増え、32 GB の端末では長い文脈の要求が断られた報告がある
 - 文脈は 64K まで（モデルは 256K まで扱える）。長くするなら `config/omlx/model_settings.json` と `models.json` を一緒に直す
 - auto mode の判定も同じモデルを `judge` の名前で、考えさせずに使う。メモリは増えない。判定は GPT より弱いので、消えて困るものは別に控えを取る
