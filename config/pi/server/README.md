@@ -3,7 +3,7 @@
 自分のサービスを動かす mac（MacBook Air M4・32 GB を想定）でだけ、pi をローカルの LLM で動かし、Discord から使う。ほかの端末の pi は変わらない。
 
 ```
-Discord ── bin/pi-discord ── pi（RPC） ── oMLX（127.0.0.1:8000） ── Qwen4-35B-A3B
+Discord ── bin/pi-discord ── pi（RPC） ── oMLX（127.0.0.1:8000） ── Qwen3.6-35B-A3B
 ```
 
 `install.sh --server` で入る。宣言は `dotfiles.server.toml`、手順は `setup/server.sh`。サーバーであることは `~/.config/dotfiles/server` が覚えている。
@@ -11,7 +11,7 @@ Discord ── bin/pi-discord ── pi（RPC） ── oMLX（127.0.0.1:8000）
 ## 導入
 
 1. Homebrew を入れる。`~/.ssh/config` に書いた接続先は `~/.ssh/config.local` に移す（`install.sh` が元のファイルを `*.bak.<日時>` に退避し、置き換える）
-2. `~/dotfiles/install.sh --server`。モデル（約 31 GB）も取得する
+2. `~/dotfiles/install.sh --server`。モデル（約 19 GB）も取得する
 3. [Discord の Developer Portal](https://discord.com/developers/applications) で Bot を作る。**ほかの Bot と token を共用しない**（両方が同じ発言に答える）
    - Bot → **Message Content Intent** を有効、**Public Bot** を無効にする
    - OAuth2 → `bot` で、View Channels・Send Messages・Send Messages in Threads・Read Message History を付けて、自分のサーバーに招く
@@ -34,17 +34,13 @@ origin のあるリポジトリを編集させるには、先に一度 `integrat
 
 ## モデル
 
-`Qwen4-35B-A3B-oQ3e-mtp`（Apache 2.0）。同時に動くのは 3B だけの MoE なので、この mac でも速い。
+`Qwen3.6-35B-A3B-oQ3.5e-mtp`（Apache 2.0、メモリに載る重みは約 17 GiB）。同時に動くのは 3B だけの MoE なので、この mac でも速い（M4・32 GB で約 50 tok/s）。
 
-| 版 | メモリに載る重み | 使いどころ |
-| -- | -- | -- |
-| `oQ3e-mtp`（既定） | 16.8 GiB | Docker の VM など、ほかのサービスと同居する |
-| `oQ4e-mtp` | 20.9 GiB | 精度は上がる。32 GB では、ほかに大きなものを動かさないときだけ |
-
-- `qwen4_ple_ssd_offload` は切らない。切ると 12 GiB の表もメモリに載り、32 GB に収まらない
-- `trust_remote_code` が要る（トークナイザが Python で配られている）。`setup/server.sh` で、本家 Qwen のものと同じだと確かめたコミットに固定してある
-- MTP（投機的な生成）は切ってある。メモリが増え、32 GB の端末では長い文脈の要求が断られた報告がある。3 bit では遅くなることも多い
-- 文脈は 64K まで（モデルは 1M まで扱える）。長くするなら `config/omlx/model_settings.json` と `models.json` を一緒に直す
+- 4 bit 版（`oQ4e-mtp`、約 21 GiB）は、Docker の VM と同居すると 32 GB に収まらない
+- Qwen4-35B-A3B は使わない。日本語の答えに英語や中国語が混ざる（この mac で 8 件中 7 件。Qwen3.6 は 0 件）。量子化していない本家のものでも同じ報告がある
+- 考える量は選べず、考える（`high`）か考えない（`off`）かだけ
+- MTP（投機的な生成）は切ってある。メモリが増え、32 GB の端末では長い文脈の要求が断られた報告がある
+- 文脈は 64K まで（モデルは 256K まで扱える）。長くするなら `config/omlx/model_settings.json` と `models.json` を一緒に直す
 - auto mode の判定も同じモデルを `judge` の名前で、考えさせずに使う。メモリは増えない。判定は GPT より弱いので、消えて困るものは別に控えを取る
 - 検索（`web_search`）は OpenAI を使うので、使うなら pi で `/login` する。URL の取得は無しで動く
 

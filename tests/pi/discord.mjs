@@ -164,7 +164,7 @@ if (spawnSync("pi", ["--version"]).status === 0) {
 		say("やあ");
 		chk("本物の pi が、サーバーの設定で oMLX に聞いて答える", await until(() => said("本物の pi の答え"), 60_000), [log, posts.at(-1)]);
 		const id = JSON.parse(readFileSync(`${S}/settings.json`, "utf8")).defaultModel, a = asked[0] ?? {};
-		chk("モデル・考える深さを oMLX の形で送る", a.model === id && a.reasoning_effort === "high" && a.messages[0].role === "system" && a.max_tokens <= 16384, { ...a, messages: 0, tools: 0 });
+		chk("モデルと、考える指定を oMLX の形で送る", a.model === id && a.chat_template_kwargs?.enable_thinking === true && a.messages[0].role === "system" && a.max_tokens <= 16384, { ...a, messages: 0, tools: 0 });
 	} finally { p.kill(); await ended(p); }
 } else console.log("省いた 本物の pi を Discord から使う検査（pi が無い）");
 server.closeAllConnections(); server.close();
