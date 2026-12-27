@@ -25,7 +25,7 @@ for (const f of [`${w}/.env`, `${w}/.env.example`, `${w}/a.pem`, `${h}/.ssh/id`,
 symlinkSync(`${h}/.ssh/id`, `${w}/link`);
 for (const [p, secret] of [
 	[".env", true], [".env.local", true], ["sub/.env", true], ["a.pem", true], ["~/.ssh/id", true], ["link", true], ["~/.config/gh/hosts.yml", true],
-	["~/.codex/auth.json", true], ["~/.pi/agent/auth.json", true], [".env.example", false], ["ok.txt", false], ["environment.ts", false], ["~/.codex/config.toml", false],
+	["~/.codex/auth.json", true], ["~/.pi/agent/auth.json", true], ["~/.config/pi-discord/config.json", true], [".env.example", false], ["ok.txt", false], ["environment.ts", false], ["~/.codex/config.toml", false],
 ]) eq(`秘密=${secret}: ${p}`, g.isSecret(g.toPath(p, w)), secret);
 for (const [c, secret] of [
 	["cat .env", true], ["cat < .env", true], ["cp $HOME/.ssh/id /tmp/x", true], ["cat link", true], ["cat .env.example", false], ["jq .key x.json", false], ["ls", false],
@@ -41,4 +41,8 @@ eq("integrate の設定は守る", g.isProtected(`${h}/.config/integrate/repos/x
 eq("レビューの結果は守る", g.isProtected("/r/.git/codex-review/x.md"), true);
 eq("ほかは守らない", g.isProtected("/r/src/x.md"), false);
 eq("中国の提供元を許可しない", g.ALLOWED_PROVIDERS.some((p) => /kimi|moonshot|zai|qwen|xiaomi|minimax|deepseek|ant-ling|opencode|openrouter/.test(p)), false);
+for (const [provider, baseUrl, ok] of [
+	["openai", undefined, true], ["elsewhere", "http://127.0.0.1:8000/v1", false], ["omlx", "http://127.0.0.1:8000/v1", true], ["omlx", "http://localhost/v1", true],
+	["omlx", "https://example.com/v1", false], ["omlx", "http://127.0.0.1.example.com/v1", false], ["omlx", "http://127.0.0.1:1@example.com/v1", false], ["omlx", undefined, false],
+]) eq(`提供元を許可=${ok}: ${provider} ${baseUrl}`, g.isAllowed({ provider, baseUrl }), ok);
 process.exit(fail);

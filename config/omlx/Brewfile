@@ -1,0 +1,2 @@
+# サーバーの端末だけ（setup/server.sh）。formula でなく cask: 速いカーネルが組み込み済みで、Xcode が要らない
+cask "omlx"

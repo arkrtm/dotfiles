@@ -1,7 +1,7 @@
 # dotfiles
 
 - このリポジトリは `$HOME` にリンクされている（`dotfiles.toml`）。元のチェックアウトでの編集は、保存した瞬間にこの端末の実環境に効く。`config/claude/settings.json` を壊すと Claude Code の設定が読めなくなるので、編集したらすぐテストする。worktree での編集は統合するまで効かない（`install.sh` は worktree からは実行しない）
-- 置くものを足すのは `dotfiles.toml`、道具は `config/mise/config.toml`（版の上げ方は `config/mise/README.md`）、宣言で書けない手順だけ `setup/`。Windows にも要るなら `windows/install.ps1` にも
+- 置くものを足すのは `dotfiles.toml`（サーバーの端末だけなら `dotfiles.server.toml`）、道具は `config/mise/config.toml`（版の上げ方は `config/mise/README.md`）、宣言で書けない手順だけ `setup/`。Windows にも要るなら `windows/install.ps1` にも
 - 開発の手順はプラグイン superpowers の skill に任せ、ここには置かない
 - 指示・skill・`bin/integrate`・`bin/codex-review`・`bin/handoff` の流れ・担当・モデル・止まるときを変えたら、同じブランチで `config/agents/WORKFLOW.md` も合わせる
 - 文書は短く保つ。設定や `--help` を見れば分かることは書かず、手順・理由・罠だけを書く。設定の理由は、その設定のコメントに

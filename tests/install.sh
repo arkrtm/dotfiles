@@ -100,6 +100,22 @@ cp "$T/keep" "$HOME/.codex/config.toml"
 
 [ "$(cat "$HOME/.gitconfig")" = "[user]" ] && ok "既にある ~/.gitconfig は書き換えない" || ng ".gitconfig が書き換わった"
 
+# サーバーの端末（--server）: 上の宣言に dotfiles.server.toml を重ねる。次からは引数なしでも重なり、ほかの端末には何も置かない
+for p in .omlx .pi/agent/models.json .local/bin/pi-discord Library/LaunchAgents; do [ ! -e "$HOME/$p" ] || echo "$p"; done | grep . && ng "ふつうの端末にサーバーのものを置いた" || ok "ふつうの端末にサーバーのものを置かない"
+V="$T/server"; mkdir -p "$V/.omlx"; echo '{"auth": {"api_key": "mine"}, "memory": {"soft_threshold": 0.8}}' > "$V/.omlx/settings.json"
+server() { HOME="$V" DOTFILES_LINKS_ONLY=1 DOTFILES_ALLOW_WORKTREE=1 sh "$DOTFILES/install.sh" "$@" 2>&1; }
+out="$(server --server)" && ok "--server で入る" || ng "--server: $out"
+jq -e '.defaultProvider == "omlx" and .enabledModels == ["omlx/" + .defaultModel]' "$V/.pi/agent/settings.json" >/dev/null && ok "サーバーの pi は oMLX だけを使う" || ng "サーバーの pi の設定: $(cat "$V/.pi/agent/settings.json")"
+jq -e '.auth.api_key == "mine" and .memory.soft_threshold == 0.8 and .server.host == "127.0.0.1"' "$V/.omlx/settings.json" >/dev/null && ok "oMLX の設定は結合し、端末のキーを残す" || ng "oMLX の設定: $(cat "$V/.omlx/settings.json")"
+[ "$(readlink "$V/.pi/agent/extensions/pi-automode/config.json")" = "$DOTFILES/config/pi/server/automode.json" ] && [ "$(readlink "$V/.zshrc")" = "$DOTFILES/shell/zshrc" ] \
+  && ok "同じ置き場所はサーバーの宣言が勝ち、ほかは共通のまま" || ng "サーバーのリンク: $(readlink "$V/.pi/agent/extensions/pi-automode/config.json")"
+for n in omlx pi-discord; do
+  python3 -c 'import plistlib, sys; d = plistlib.load(open(sys.argv[1], "rb")); assert d["Label"] == sys.argv[2] and d["WorkingDirectory"] == sys.argv[3]' "$V/Library/LaunchAgents/dotfiles.$n.plist" "dotfiles.$n" "$V" \
+    && ok "launchd の設定: $n" || ng "launchd の設定: $n"
+done
+out="$(server)"; case "$out" in *created*|*backup:*) ng "サーバーの再実行で書き換えた: $out" ;; *) ok "引数なしの再実行でも、サーバーのまま何も起きない" ;; esac
+out="$(server --sever)" && ng "知らない引数で止まらなかった" || ok "知らない引数では止まる"
+
 # worktree（.git がファイル）からは実行しない: リンクが worktree を指し、worktree を消すと設定が読めなくなる
 W="$T/w"; mkdir "$W"; cp "$DOTFILES/install.sh" "$W/"; echo 'gitdir: /nonexistent' > "$W/.git"
 H="$T/h"; mkdir "$H"

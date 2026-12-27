@@ -19,6 +19,13 @@ export const WIN = process.platform === "win32";
 
 /** 使ってよい提供元。anthropic は、従量課金（API・追加利用）になるので入れない。足すときは、送信先の国と、仕事のコードの扱い（学習への利用）を確かめる */
 export const ALLOWED_PROVIDERS = ["openai", "openai-codex", "github-copilot"];
+/** この端末の中で動くモデルの提供元（config/pi/server/models.json）。宛先がこの端末のときだけ使ってよい */
+const LOCAL_PROVIDERS = ["omlx"];
+
+export function isAllowed({ provider, baseUrl }: { provider: string; baseUrl?: string }): boolean {
+	if (ALLOWED_PROVIDERS.includes(provider)) return true;
+	return LOCAL_PROVIDERS.includes(provider) && /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(\/|$)/.test(baseUrl ?? "");
+}
 
 // コマンドの位置（行頭・区切り・$( の後）。前に付く環境変数・sudo・command などは飛ばす
 const AT = String.raw`(?:^|[;&|(\n\x60{]|\b(?:then|do|else)\s)\s*(?:(?:\w+=\S*|sudo|command|exec|env|time|nohup)\s+)*(?:\S*/)?`;
@@ -65,7 +72,7 @@ export function isSecret(path: string): boolean {
 	const name = basename(same(path));
 	if (/^\.env(\..+)?$/.test(name)) return !/^\.env\.(example|sample|template)$/.test(name);
 	if (/\.(pem|key|p12|pfx)$/.test(name)) return true;
-	return /^(\.ssh|\.aws|\.kube|\.config\/gh|appdata\/roaming\/github cli)(\/|$)|^(\.codex\/auth|\.pi\/agent\/(mcp-)?auth|\.claude\/\.credentials)\.json$/.test(
+	return /^(\.ssh|\.aws|\.kube|\.config\/gh|\.config\/pi-discord|appdata\/roaming\/github cli)(\/|$)|^(\.codex\/auth|\.pi\/agent\/(mcp-)?auth|\.claude\/\.credentials)\.json$/.test(
 		inHome(path) ?? "",
 	);
 }
@@ -109,13 +116,13 @@ export default function guard(pi: ExtensionAPI) {
 		setupNotice = (hook.stdout ?? "").trim();
 		if (WIN && hook.error) ctx.ui.notify(`Git Bash を起動できないので、編集の関門（integrate-hook）が効かない: ${hook.error.message}`, "warning");
 		// 送信の直前のフックは例外でも止まらないので、宛先そのものを届かない場所にする
-		for (const p of new Set(ctx.modelRegistry.getAll().map((m) => m.provider))) {
-			if (!ALLOWED_PROVIDERS.includes(p)) pi.registerProvider(p, { baseUrl: "http://127.0.0.1:9/blocked-by-dotfiles-guard" });
+		for (const p of new Set(ctx.modelRegistry.getAll().filter((m) => !isAllowed(m)).map((m) => m.provider))) {
+			pi.registerProvider(p, { baseUrl: "http://127.0.0.1:9/blocked-by-dotfiles-guard" });
 		}
 	});
 
 	pi.on("before_agent_start", (event, ctx) => {
-		if (ctx.model && !ALLOWED_PROVIDERS.includes(ctx.model.provider)) {
+		if (ctx.model && !isAllowed(ctx.model)) {
 			ctx.ui.notify(`${ctx.model.provider} は許可していない提供元なので送らない（guard.ts の ALLOWED_PROVIDERS）`, "error");
 		}
 		if (setupNotice) return { systemPrompt: `${event.systemPrompt}\n\n${setupNotice}\n` };

@@ -1,0 +1,12 @@
+{
+  "version": 4,
+  "models": {
+    "Qwen4-35B-A3B-oQ3e-mtp": {
+      "additional_aliases": ["judge"],
+      "trust_remote_code": true,
+      "qwen4_ple_ssd_offload": true,
+      "max_context_window": 65536,
+      "mtp_enabled": false
+    }
+  }
+}

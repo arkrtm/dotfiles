@@ -1,0 +1,22 @@
+# サーバーの端末（install.sh --server を実行した mac）だけに重ねる宣言。同じ配置先は、dotfiles.toml でなくこちらが勝つ（bin/dotf が後に読ませる）
+# 何をするものかと手順は config/pi/server/README.md
+[dotfiles]
+# pi: モデルをこの端末の oMLX だけにする
+"~/.pi/agent/settings.json/dotfiles" = { source = "config/pi/server/settings.json", merge = true }
+"~/.pi/agent/models.json" = "config/pi/server/models.json"
+"~/.pi/agent/extensions/pi-automode/config.json" = "config/pi/server/automode.json"
+
+# oMLX（自分でも書き込むので結合する）
+"~/.omlx/settings.json/dotfiles" = { source = "config/omlx/settings.json", merge = true }
+"~/.omlx/model_settings.json/dotfiles" = { source = "config/omlx/model_settings.json", merge = true }
+
+# Discord
+"~/.local/bin/pi-discord" = "bin/pi-discord"
+
+# 常駐（読み込ませるのは setup/server.sh）
+"~/Library/LaunchAgents/dotfiles.omlx.plist" = { source = "config/launchd/omlx.plist.tera", mode = "template" }
+"~/Library/LaunchAgents/dotfiles.pi-discord.plist" = { source = "config/launchd/pi-discord.plist.tera", mode = "template" }
+
+[tasks.server]
+description = "oMLX・モデル・常駐（サーバーの端末だけ）"
+run = "sh setup/server.sh"

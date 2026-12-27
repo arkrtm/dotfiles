@@ -1,0 +1,241 @@
+#!/usr/bin/env node
+// Discord のチャンネルから pi を使う（サーバーの端末だけ。設定は config/pi/server/README.md）。launchd が起動する
+// - チャンネル 1 つが、作業ディレクトリ 1 つと、続きの会話 1 つ。最初の発言で pi を RPC で起動し、以後は同じ pi に渡す。作業中の発言は割り込みになる
+// - users にある人の、channels にあるチャンネルでの発言とボタンだけを受け付ける。ほかには何も答えない（pi は、この端末で起動した人の権限で動くため）
+// - 確認と質問（auto mode など）はボタンか、次の発言で答える。!stop で止め、!new で新しい会話にする
+//   pi-discord                 常駐する
+//   pi-discord send <文>       最初のチャンネルに投稿するだけ（スクリプトからの通知。pi は動かさず、失敗なら 1 で終わる）
+// 既製の piscord は pi 1.x に対応せず、pi -p で動かすので確認に答えられない。依存は増やさず、Node の fetch と WebSocket だけを使う
+const { spawn } = require("node:child_process");
+const { mkdirSync, readFileSync, statSync } = require("node:fs");
+const { homedir } = require("node:os");
+const { join } = require("node:path");
+
+const FILE = join(homedir(), ".config/pi-discord/config.json");
+const API = process.env.PI_DISCORD_API || "https://discord.com/api/v10"; // 差し替えるのは検査だけ
+const INTENTS = 1 | 512 | 32768; // GUILDS・GUILD_MESSAGES・MESSAGE_CONTENT
+const FATAL = [4004, 4010, 4011, 4012, 4013, 4014]; // token か権限の間違い。つなぎ直しても直らない
+
+const [command, ...words] = process.argv.slice(2);
+if (command !== undefined && (command !== "send" || !words.join(" ").trim())) { console.error("使い方: pi-discord ／ pi-discord send <文>"); process.exit(2); }
+
+const log = (...a) => console.error(new Date().toISOString(), ...a);
+/** 設定の間違いは 0 で終わる（launchd は失敗のときだけ起動し直す。直らないのに繰り返すと、Discord が token を無効にする） */
+const giveUp = (why) => { log(`止まる: ${why}`); return quit(); };
+/** pi が会話を書き終えるのを待って終わる */
+function quit() {
+	const live = [...chats.values()].flatMap((c) => c.pi ?? []);
+	for (const p of live) p.on("exit", () => { if (live.every((x) => x.exitCode !== null || x.signalCode !== null)) process.exit(0); }).kill();
+	if (!live.length) process.exit(command ? 1 : 0);
+	setTimeout(() => process.exit(0), 10_000);
+	return new Promise(() => {}); // この先へ進ませない
+}
+const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+const chats = new Map();
+let conf;
+try {
+	conf = JSON.parse(readFileSync(FILE, "utf8"));
+	if (statSync(FILE).mode & 0o077) giveUp(`${FILE} をほかの人が読める（chmod 600 する）`);
+	const id = (x) => typeof x === "string" && /^\d+$/.test(x); // 数値で書くと桁が丸まる
+	if (!conf.token || !conf.users?.length || !conf.users.every(id) || !Object.keys(conf.channels ?? {}).length || !Object.keys(conf.channels).every(id)) giveUp(`${FILE} に token・users・channels が要る（ID は文字列）`);
+} catch (e) { giveUp(`${FILE} を読めない: ${e.code ?? e.name}`); } // 中身（token）をログに出さない
+
+async function api(method, path, body) {
+	for (let i = 0; ; i++) {
+		let r;
+		try {
+			r = await fetch(API + path, { method, headers: { authorization: `Bot ${conf.token}`, "content-type": "application/json" }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(30_000) });
+		} catch (e) { if (i >= 4) throw e; await sleep(1000 * 2 ** i); continue; }
+		if (r.ok) return r.status === 204 ? undefined : r.json();
+		if (i < 4 && r.status === 429) { await sleep(1000 * Number(r.headers.get("retry-after") ?? 1)); continue; }
+		if (i < 4 && r.status >= 500) { await sleep(1000 * 2 ** i); continue; }
+		throw Object.assign(new Error(`${method} ${path.replace(/\/interactions\/.*/, "/interactions")}: ${r.status}`), { status: r.status });
+	}
+}
+
+/** Discord の上限（2000 字）で、できれば行の境目で分ける。コードの囲みは閉じて開き直す */
+function split(text) {
+	const out = [];
+	let rest = text.trim(), fence = "";
+	while (rest) {
+		let n = rest.length;
+		if (n > 1900) {
+			n = rest.lastIndexOf("\n", 1900);
+			if (n < 1000) n = /[\uD800-\uDBFF]/.test(rest[1899]) ? 1899 : 1900;
+		}
+		let part = fence + rest.slice(0, n);
+		rest = rest.slice(n).replace(/^\n/, "");
+		fence = "";
+		const open = part.match(/^```.*$/gm) ?? [];
+		if (open.length % 2) { fence = `${open.at(-1).slice(0, 40)}\n`; part += "\n```"; }
+		out.push(part);
+		if (!rest) break;
+	}
+	return out;
+}
+
+class Chat {
+	constructor(id, dir) {
+		this.id = id;
+		this.dir = dir.replace(/^~(?=\/|$)/, homedir());
+		this.asked = new Map(); // 答えを待っている確認。番号 → 要求
+		this.n = 0;
+		this.queue = Promise.resolve();
+	}
+	/** 順番を守って送る。@everyone などの通知は、モデルが書いても飛ばさない */
+	post(text, components) {
+		const parts = split(text);
+		parts.forEach((content, i) => {
+			this.queue = this.queue.then(() => api("POST", `/channels/${this.id}/messages`, { content, allowed_mentions: { parse: [] }, ...(components && i === parts.length - 1 ? { components } : {}) })).catch((e) => log(e.message));
+		});
+	}
+	send(o) { this.start().stdin.write(`${JSON.stringify(o)}\n`); }
+	start() {
+		if (this.pi) return this.pi;
+		const sessions = join(homedir(), ".local/state/pi-discord", this.id);
+		mkdirSync(sessions, { recursive: true, mode: 0o700 });
+		const p = (this.pi = spawn("pi", ["--mode", "rpc", "--session-dir", sessions, "--continue"], { cwd: this.dir, stdio: ["pipe", "pipe", "inherit"] }));
+		const end = (why) => {
+			if (this.pi !== p) return;
+			this.pi = undefined;
+			this.work(false);
+			this.asked.clear();
+			this.post(`⚠️ pi が終わった（${why}）。次の発言で、続きから起動する`);
+		};
+		p.on("error", (e) => end(e.message)).on("exit", (code, signal) => end(signal ?? `終了コード ${code}`));
+		p.stdin.on("error", () => {}); // 終わった pi への書き込み。exit で知らせる
+		let rest = ""; // node:readline は U+2028 でも行を分けるので使わない
+		p.stdout.setEncoding("utf8").on("data", (d) => {
+			const all = (rest + d).split("\n");
+			rest = all.pop();
+			for (const l of all) { let o; try { o = JSON.parse(l); } catch { continue; } this.event(o); }
+		});
+		return p;
+	}
+	/** 作業中は「入力中」を出す（10 秒で消えるので出し直す） */
+	work(on) {
+		clearInterval(this.typing);
+		this.typing = undefined;
+		if (!on) return;
+		const type = () => { if (!this.asked.size) api("POST", `/channels/${this.id}/typing`).catch(() => {}); };
+		type();
+		this.typing = setInterval(type, 8000);
+	}
+	event(o) {
+		if (o.type === "agent_start") this.work(true);
+		else if (o.type === "agent_settled") { this.work(false); this.asked.clear(); }
+		else if (o.type === "response" && !o.success) this.post(`⚠️ ${o.command}: ${o.error}`);
+		else if (o.type === "message_end" && o.message?.role === "assistant") {
+			this.post((o.message.content ?? []).flatMap((c) => (c.type === "text" ? [c.text] : [])).join("\n"));
+			if (o.message.stopReason === "error") this.post(`⚠️ ${o.message.errorMessage ?? "モデルの呼び出しに失敗した"}`);
+		} else if (o.type === "extension_ui_request") this.ask(o);
+	}
+	ask(o) {
+		if (o.method === "notify") { if (o.notifyType === "warning" || o.notifyType === "error") this.post(`⚠️ ${o.message}`); return; }
+		const options = o.method === "confirm" ? ["はい", "いいえ"] : o.method === "select" ? o.options : o.method === "input" || o.method === "editor" ? [] : undefined;
+		if (!options) return; // 画面の飾り
+		const n = String(++this.n), text = [`❓ ${o.title ?? ""}`, o.message, o.placeholder, o.prefill].filter(Boolean).join("\n");
+		this.asked.set(n, { ...o, choices: options });
+		if (!options.length) return this.post(`${text}\n（次の発言が答えになる）`);
+		if (options.length > 25) return this.post(`${text}\n${options.map((x, i) => `${i + 1}. ${x}`).join("\n")}\n（番号で答える）`);
+		const long = options.some((x) => x.length > 80) ? `\n${options.map((x, i) => `${i + 1}. ${x}`).join("\n")}` : "";
+		const buttons = options.map((x, i) => ({ type: 2, style: 2, custom_id: `${process.pid}:${n}:${i}`, label: (long ? `${i + 1}. ${x}` : x).slice(0, 80) || "-" }));
+		this.post(text + long, Array.from({ length: Math.ceil(buttons.length / 5) }, (_, i) => ({ type: 1, components: buttons.slice(i * 5, i * 5 + 5) })));
+	}
+	answer(n, i) {
+		const o = this.asked.get(n);
+		if (!o || !(i in o.choices)) return;
+		this.asked.delete(n);
+		this.send({ type: "extension_ui_response", id: o.id, ...(o.method === "confirm" ? { confirmed: i === 0 } : { value: o.choices[i] }) });
+		return o.choices[i];
+	}
+	say(text) {
+		if (text === "!stop") {
+			if (!this.pi) return this.post("動いていない");
+			for (const { id } of this.asked.values()) this.send({ type: "extension_ui_response", id, cancelled: true });
+			this.asked.clear();
+			this.send({ type: "clear_queue" }); // 残すと、止めた後に続きとして動く
+			this.send({ type: "abort" });
+			return this.post("🛑 止めた");
+		}
+		if (text === "!new") {
+			if (this.typing) return this.post("作業中。先に !stop で止める");
+			this.send({ type: "new_session" });
+			return this.post("新しい会話を始めた");
+		}
+		const [n, o] = [...this.asked].at(-1) ?? [];
+		if (o && !o.choices.length) { this.asked.delete(n); return this.send({ type: "extension_ui_response", id: o.id, value: text }); }
+		if (o && o.choices.length > 25 && /^\d+$/.test(text) && this.answer(n, Number(text) - 1)) return;
+		this.send({ type: "prompt", message: text, streamingBehavior: "steer" });
+	}
+}
+for (const [id, dir] of Object.entries(conf.channels)) chats.set(id, new Chat(id, dir));
+
+function message(m) {
+	const chat = chats.get(m.channel_id);
+	if (!chat || m.author?.bot || !conf.users.includes(m.author?.id)) return;
+	const text = (m.content ?? "").trim();
+	if (m.attachments?.length) chat.post("⚠️ 添付は読まない（本文だけを渡す）");
+	if (text) chat.say(text);
+}
+async function button(i) {
+	const chat = chats.get(i.channel_id), [pid, n, k] = String(i.data?.custom_id).split(":");
+	const reply = (type, data) => api("POST", `/interactions/${i.id}/${i.token}/callback`, { type, data });
+	if (!chat || !conf.users.includes((i.member?.user ?? i.user)?.id)) return reply(4, { content: "使えない", flags: 64 });
+	const chosen = pid === String(process.pid) ? chat.answer(n, Number(k)) : undefined; // 前に起動したときのボタンは、別の質問の番号に当たる
+	if (chosen === undefined) return reply(4, { content: "もう答えを待っていない", flags: 64 });
+	return reply(7, { content: `${i.message?.content ?? ""}\n→ ${chosen}`.slice(-2000), components: [], allowed_mentions: { parse: [] } });
+}
+
+let resume; // つなぎ直すときに使う { id, url, seq }
+/** 切れるまで受け取る。続きから受け取れなければ resume を捨てる */
+function listen(url) {
+	return new Promise((done) => {
+		const ws = new WebSocket(`${url}/?v=10&encoding=json`);
+		let beat, seq = resume?.seq ?? null, acked = true, over = false;
+		const close = (code) => { if (over) return; over = true; clearInterval(beat); clearTimeout(slow); try { ws.close(4000); } catch {} done(code); };
+		const slow = setTimeout(() => close(0), 30_000); // 挨拶が来ない
+		const send = (op, d) => ws.readyState === 1 && ws.send(JSON.stringify({ op, d }));
+		ws.onclose = (e) => close(e.code);
+		ws.onerror = () => close(0);
+		ws.onmessage = ({ data }) => {
+			if (over) return;
+			const { op, d, s, t } = JSON.parse(data);
+			if (s) { seq = s; if (resume) resume.seq = s; }
+			if (op === 10) {
+				clearTimeout(slow);
+				beat = setInterval(() => { if (!acked) return close(0); acked = false; send(1, seq); }, d.heartbeat_interval); // 返事が無ければ、切れている
+				if (resume) send(6, { token: conf.token, session_id: resume.id, seq: resume.seq });
+				else send(2, { token: conf.token, intents: INTENTS, properties: { os: process.platform, browser: "pi-discord", device: "pi-discord" } });
+			} else if (op === 1) send(1, seq);
+			else if (op === 11) acked = true;
+			else if (op === 7) close(0);
+			else if (op === 9) { if (!d) resume = undefined; close(0); }
+			else if (t === "READY") { resume = { id: d.session_id, url: d.resume_gateway_url, seq }; log("つながった"); }
+			else if (t === "MESSAGE_CREATE") message(d);
+			else if (t === "INTERACTION_CREATE" && d.type === 3) button(d).catch((e) => log(e.message));
+		};
+	});
+}
+
+for (const s of ["SIGTERM", "SIGINT"]) process.on(s, quit);
+(async () => {
+	if (command) {
+		try { for (const content of split(words.join(" "))) await api("POST", `/channels/${Object.keys(conf.channels)[0]}/messages`, { content, allowed_mentions: { parse: [] } }); } catch (e) { log(e.message); process.exit(1); }
+		return;
+	}
+	for (let wait = 1; ; wait = Math.min(wait * 2, 300)) {
+		const began = Date.now();
+		let code = 0;
+		try { code = await listen(resume?.url ?? (await api("GET", "/gateway/bot")).url); } catch (e) {
+			if (e.status === 401) await giveUp("Discord が token を受け付けない");
+			log(e.message);
+		}
+		if (FATAL.includes(code)) await giveUp(`Discord が接続を断った（${code}${code === 4014 ? "。Bot の設定で Message Content Intent を有効にする" : ""}）`);
+		if (code === 4007 || code === 4009) resume = undefined;
+		if (Date.now() - began > 60_000) wait = 1;
+		log(`切れた（${code}）。${wait} 秒後につなぎ直す`);
+		await sleep(1000 * wait);
+	}
+})();

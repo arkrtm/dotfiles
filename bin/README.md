@@ -13,6 +13,8 @@
 
 Paseo が使う: `pi-paseo`（端末で開いている pi を、アプリからも操作する）。
 
+launchd が使う（サーバーの端末だけ）: `pi-discord`（Discord から pi を使う）。
+
 Claude Code のフック: `agent-status`・`agent-pane`・`context-nudge`・`japanese-check`（pi も使う）・`claude-env`・`integrate-hook`。
 
 ## integrate setup

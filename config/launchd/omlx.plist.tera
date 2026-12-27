@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- モデルのサーバー。画面のアプリでなく本体を直接動かす（初回の案内を通らず、落ちたら起動し直す） -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>dotfiles.omlx</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Applications/oMLX.app/Contents/MacOS/omlx-cli</string>
+    <string>serve</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>{{ env.HOME }}/.local/bin:{{ env.HOME }}/.local/share/mise/shims:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <key>OMLX_SUPERVISED</key><string>launchd</string>
+  </dict>
+  <key>WorkingDirectory</key><string>{{ env.HOME }}</string>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>30</integer>
+  <key>ProcessType</key><string>Interactive</string>
+  <key>StandardOutPath</key><string>{{ env.HOME }}/Library/Logs/omlx.log</string>
+  <key>StandardErrorPath</key><string>{{ env.HOME }}/Library/Logs/omlx.log</string>
+</dict>
+</plist>

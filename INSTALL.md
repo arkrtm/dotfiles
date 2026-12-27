@@ -9,6 +9,7 @@
 | GitHub | `gh auth login` |
 | Claude Code | `claude` でログインし、プラグインを入れる（[config/claude](config/claude/README.md)） |
 | pi とスマホ | `/login`・`/mcp` と Paseo（[config/pi](config/pi/README.md)） |
+| サーバーにする mac | `install.sh --server` と Discord の Bot（[config/pi/server](config/pi/server/README.md)） |
 | Codex | `codex login` と hook の承認（[config/codex](config/codex/README.md)） |
 | 業務サーバー | `~/.gitconfig`（[config/git](config/git/README.md)） |
 | ログインシェル（Linux） | 任意で `chsh -s "$(command -v zsh)"`。しなくても ssh とコンソールでは zsh になる |

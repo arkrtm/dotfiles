@@ -1,6 +1,7 @@
 #!/bin/sh
 # dotfiles の宣言（dotfiles.toml）を読ませて mise を実行する。どこから呼んでもよい
 #   dotf dot status・dotf dot diff・dotf dot apply・dotf tasks・dotf run <名前>
+#   サーバーの端末（~/.config/dotfiles/server がある。install.sh --server が置く）では、dotfiles.server.toml も重ねる
 #   DOTFILES_MISE  使う mise（既定は ~/.local/bin/mise。検査が一時ホームで使う）
 set -eu
 self="$0"
@@ -14,6 +15,8 @@ if [ -f "$D/.git" ] && [ -z "${DOTFILES_ALLOW_WORKTREE:-}" ]; then
   echo "$(basename "$0"): worktree からは実行しない（元のチェックアウトで実行する）" >&2
   exit 1
 fi
+files=dotfiles.toml
+[ ! -e "$HOME/.config/dotfiles/server" ] || files="$files:dotfiles.server.toml" # 後のものが勝つ
 # DOTFILES は config/codex/config.toml.tera が使う
-export DOTFILES="$D" MISE_OVERRIDE_CONFIG_FILENAMES=dotfiles.toml MISE_TRUSTED_CONFIG_PATHS="$D${MISE_TRUSTED_CONFIG_PATHS:+:$MISE_TRUSTED_CONFIG_PATHS}"
+export DOTFILES="$D" MISE_OVERRIDE_CONFIG_FILENAMES="$files" MISE_TRUSTED_CONFIG_PATHS="$D${MISE_TRUSTED_CONFIG_PATHS:+:$MISE_TRUSTED_CONFIG_PATHS}"
 exec "${DOTFILES_MISE:-$HOME/.local/bin/mise}" -C "$D" "$@"

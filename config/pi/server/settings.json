@@ -1,0 +1,17 @@
+{
+  "defaultProvider": "omlx",
+  "defaultModel": "Qwen4-35B-A3B-oQ3e-mtp",
+  "defaultThinkingLevel": "high",
+  "enabledModels": ["omlx/Qwen4-35B-A3B-oQ3e-mtp"],
+  "theme": "onedark",
+  "quietStartup": "header",
+  "enableAnalytics": false,
+  "packages": [
+    { "source": "npm:pi-tinymemory@0.1.0", "skills": [] },
+    "git:github.com/obra/superpowers@v7.1.0",
+    "npm:pi-web-access@0.49.0",
+    "npm:@czottmann/pi-automode@1.18.0",
+    "npm:@juicesharp/rpiv-ask-user-question@2.16.0",
+    "npm:@juicesharp/rpiv-todo@2.16.0"
+  ]
+}

@@ -1,6 +1,8 @@
 #!/bin/sh
 # dotfiles セットアップ（mac / linux 共通、sudo 不要、何度実行しても安全）
-# 置くものの宣言は dotfiles.toml、道具は config/mise/config.toml、手順は setup/。ここは mise を入れて、それらを順に適用するだけ
+#   install.sh           ふつうの端末
+#   install.sh --server  サーバーにする mac（Apple Silicon）。一度付ければ覚えていて、以後は付けなくてよい。何が変わるかは config/pi/server/README.md
+# 置くものの宣言は dotfiles.toml（サーバーは dotfiles.server.toml も）、道具は config/mise/config.toml、手順は setup/。ここは mise を入れて、それらを順に適用するだけ
 set -eu
 DOTFILES="$(cd "$(dirname "$0")" && pwd)"
 dotf() { "$DOTFILES/bin/dotf" "$@"; }
@@ -9,6 +11,14 @@ if [ -f "$DOTFILES/.git" ] && [ -z "${DOTFILES_ALLOW_WORKTREE:-}" ]; then
   echo "install.sh: worktree からは実行しない（元のチェックアウトで実行する）" >&2
   exit 1
 fi
+case "${1:-}" in
+  "") ;;
+  --server)
+    # リンクだけを置くとき（検査）は、どの端末でもよい
+    [ "$(uname -s)-$(uname -m)" = Darwin-arm64 ] || [ -n "${DOTFILES_LINKS_ONLY:-}" ] || { echo "install.sh: --server は Apple Silicon の mac だけ" >&2; exit 1; }
+    mkdir -p "$HOME/.config/dotfiles" && : > "$HOME/.config/dotfiles/server" ;;
+  *) echo "install.sh: 知らない引数: $1（使えるのは --server）" >&2; exit 1 ;;
+esac
 # 呼んだシェルの mise の設定に左右されない
 unset MISE_ENV MISE_CONFIG_DIR MISE_GLOBAL_CONFIG_FILE
 
@@ -56,9 +66,9 @@ if [ -f "$codex" ] && dotf config get -f "$codex" mcp_servers.linear.command >/d
   echo "install.sh: $codex の [mcp_servers.linear] が command 方式なので止まる（url 方式と混ざると Codex が起動しない。この表を消してから再実行する）" >&2
   exit 1
 fi
-for f in "$codex" "$HOME/.pi/agent/settings.json"; do [ ! -f "$f" ] || cp -p "$f" "$f.before"; done
+for f in "$codex" "$HOME/.pi/agent/settings.json" "$HOME/.omlx/settings.json" "$HOME/.omlx/model_settings.json"; do [ ! -f "$f" ] || cp -p "$f" "$f.before"; done
 rc=0; dotf dot apply --yes || rc=$?
-for f in "$codex" "$HOME/.pi/agent/settings.json"; do
+for f in "$codex" "$HOME/.pi/agent/settings.json" "$HOME/.omlx/settings.json" "$HOME/.omlx/model_settings.json"; do
   [ -f "$f.before" ] || continue
   if cmp -s "$f" "$f.before"; then rm -f "$f.before"; continue; fi
   bak="$f.bak.$(date +%Y%m%d%H%M%S)"; [ ! -e "$bak" ] || bak="$bak.$$"
@@ -80,5 +90,6 @@ dotf bootstrap repos apply --yes || echo "warning: zsh のプラグインを取�
 dotf install --yes --locked
 # 5. 残りの手順（dotfiles.toml の [tasks]）
 dotf run bootstrap
+[ ! -e "$HOME/.config/dotfiles/server" ] || dotf run server
 
 echo "done."
