@@ -5,7 +5,7 @@
 - `settings.json` はリンクせず結合する（pi も書き込むため）。ここにあるキーは `install.sh` のたびにここの値に戻る。package の版もここで固定する
 - `extensions/` の拡張は 1 つずつ `dotfiles.toml` でリンクする（herdr が同じ場所に自分のファイルを書くため）
 - 変えたら `PACKAGES=1 sh tests/acceptance/pi.sh`（本物の package も入れて、偽のモデルで動かす。課金なし）
-- サーバーの端末だけは、ローカルの LLM で動かして Discord から使う（[server](server/README.md)）
+- サーバーの端末だけは、Discord から使い、予備にローカルの LLM を置く（[server](server/README.md)）
 
 | したいこと | 使うもの |
 | -- | -- |

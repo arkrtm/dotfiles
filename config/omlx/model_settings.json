@@ -2,7 +2,7 @@
   "version": 4,
   "models": {
     "Qwen3.6-35B-A3B-oQ3.5e-mtp": {
-      "additional_aliases": ["judge"],
+      "ttl_seconds": 600,
       "max_context_window": 65536,
       "mtp_enabled": false
     }

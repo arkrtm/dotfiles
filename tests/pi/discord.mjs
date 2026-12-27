@@ -126,6 +126,11 @@ try {
 	chk("!stop は、待っている確認も順番待ちも取り消して止める", await until(() => /"cancelled":true[^]*"clear_queue"[^]*"abort"/.test(got())), got());
 	say("!new"); chk("!new で新しい会話にする", await until(() => got().includes("new_session")), got());
 
+	mkdirSync(`${HOME}/.pi/agent`, { recursive: true });
+	writeFileSync(`${HOME}/.pi/agent/settings.json`, JSON.stringify({ enabledModels: ["a/b", "omlx/x/y"] }));
+	say("!model"); click(await button("使うモデル", 1));
+	chk("!model で、選んだモデルに替える", await until(() => got().includes('{"type":"set_model","provider":"omlx","modelId":"x/y"}')), got().slice(-300));
+
 	say("落ちて"); chk("pi が落ちたら知らせる", await until(() => said("終了コード 3")), posts.at(-1));
 	say("もう一度"); chk("次の発言で起動し直す", await until(() => said("受けた: もう一度")), posts.at(-1));
 
@@ -156,14 +161,20 @@ if (spawnSync("pi", ["--version"]).status === 0) {
 	for (const f of ["guard", "japanese", "context"]) symlinkSync(`${ROOT}/config/pi/extensions/${f}.ts`, `${A}/extensions/${f}.ts`);
 	for (const f of ["integrate-hook", "integrate", "japanese-check"]) symlinkSync(`${ROOT}/bin/${f}`, `${HOME}/bin/${f}`);
 	writeFileSync(`${A}/settings.json`, JSON.stringify({ ...JSON.parse(readFileSync(`${S}/settings.json`, "utf8")), packages: [], theme: undefined }));
+	writeFileSync(`${A}/auth.json`, JSON.stringify({ "openai-codex": { type: "api_key", key: "x" } }));
 	writeFileSync(`${A}/models.json`, readFileSync(`${S}/models.json`, "utf8").replace("http://127.0.0.1:8000", base));
 	writeFileSync(`${HOME}/bin/pi`, `#!/bin/sh\nPATH="\${PATH#*:}"; export PATH="$PATH:${HOME}/bin"; exec pi "$@"\n`);
 	hello.length = 0; log = ""; p = run();
 	try {
 		await until(() => hello.length);
+		const id = "Qwen3.6-35B-A3B-oQ3.5e-mtp", name = JSON.parse(readFileSync(`${S}/models.json`, "utf8")).providers.omlx.models[0].name;
+		const models = JSON.parse(readFileSync(`${S}/settings.json`, "utf8")).enabledModels;
+		posts.length = 0; say("!model"); await until(() => posts.at(-1)?.components);
+		click(posts.at(-1).components.flatMap((r) => r.components)[models.indexOf(`omlx/${id}`)].custom_id);
+		chk("本物の pi を、予備のモデルに替える", await until(() => said(`モデル: ${name}`), 60_000), [log, posts]);
 		say("やあ");
 		chk("本物の pi が、サーバーの設定で oMLX に聞いて答える", await until(() => said("本物の pi の答え"), 60_000), [log, posts.at(-1)]);
-		const id = JSON.parse(readFileSync(`${S}/settings.json`, "utf8")).defaultModel, a = asked[0] ?? {};
+		const a = asked[0] ?? {};
 		chk("モデルと、考える指定を oMLX の形で送る", a.model === id && a.chat_template_kwargs?.enable_thinking === true && a.messages[0].role === "system" && a.max_tokens <= 16384, { ...a, messages: 0, tools: 0 });
 	} finally { p.kill(); await ended(p); }
 } else console.log("省いた 本物の pi を Discord から使う検査（pi が無い）");

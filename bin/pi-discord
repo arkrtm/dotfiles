@@ -2,7 +2,7 @@
 // Discord のチャンネルから pi を使う（サーバーの端末だけ。設定は config/pi/server/README.md）。launchd が起動する
 // - チャンネル 1 つが、作業ディレクトリ 1 つと、続きの会話 1 つ。最初の発言で pi を RPC で起動し、以後は同じ pi に渡す。作業中の発言は割り込みになる
 // - users にある人の、channels にあるチャンネルでの発言とボタンだけを受け付ける。ほかには何も答えない（pi は、この端末で起動した人の権限で動くため）
-// - 確認と質問（auto mode など）はボタンか、次の発言で答える。!stop で止め、!new で新しい会話にする
+// - 確認と質問（auto mode など）はボタンか、次の発言で答える。!stop で止め、!new で新しい会話にし、!model でこの会話のモデルを替える
 //   pi-discord                 常駐する
 //   pi-discord send <文>       最初のチャンネルに投稿するだけ（スクリプトからの通知。pi は動かさず、失敗なら 1 で終わる）
 // 既製の piscord は pi 1.x に対応せず、pi -p で動かすので確認に答えられない。依存は増やさず、Node の fetch と WebSocket だけを使う
@@ -123,7 +123,8 @@ class Chat {
 		this.typing = setInterval(type, 8000);
 	}
 	event(o) {
-		if (o.type === "agent_start") this.work(true);
+		if (o.type === "response" && o.command === "set_model" && o.success) this.post(`この会話のモデル: ${o.data.name ?? o.data.id}`);
+		else if (o.type === "agent_start") this.work(true);
 		else if (o.type === "agent_settled") { this.work(false); this.asked.clear(); }
 		else if (o.type === "response" && !o.success) this.post(`⚠️ ${o.command}: ${o.error}`);
 		else if (o.type === "message_end" && o.message?.role === "assistant") {
@@ -133,7 +134,7 @@ class Chat {
 	}
 	ask(o) {
 		if (o.method === "notify") { if (o.notifyType === "warning" || o.notifyType === "error") this.post(`⚠️ ${o.message}`); return; }
-		const options = o.method === "confirm" ? ["はい", "いいえ"] : o.method === "select" ? o.options : o.method === "input" || o.method === "editor" ? [] : undefined;
+		const options = o.method === "confirm" ? ["はい", "いいえ"] : o.method === "select" || o.method === "model" ? o.options : o.method === "input" || o.method === "editor" ? [] : undefined;
 		if (!options) return; // 画面の飾り
 		const n = String(++this.n), text = [`❓ ${o.title ?? ""}`, o.message, o.placeholder, o.prefill].filter(Boolean).join("\n");
 		this.asked.set(n, { ...o, choices: options });
@@ -147,6 +148,7 @@ class Chat {
 		const o = this.asked.get(n);
 		if (!o || !(i in o.choices)) return;
 		this.asked.delete(n);
+		if (o.method === "model") { const [provider, ...id] = o.choices[i].split("/"); this.send({ type: "set_model", provider, modelId: id.join("/") }); return o.choices[i]; }
 		this.send({ type: "extension_ui_response", id: o.id, ...(o.method === "confirm" ? { confirmed: i === 0 } : { value: o.choices[i] }) });
 		return o.choices[i];
 	}
@@ -163,6 +165,13 @@ class Chat {
 			if (this.typing) return this.post("作業中。先に !stop で止める");
 			this.send({ type: "new_session" });
 			return this.post("新しい会話を始めた");
+		}
+		if (text === "!model") {
+			if (this.typing) return this.post("作業中。先に !stop で止める");
+			let models;
+			try { models = JSON.parse(readFileSync(join(homedir(), ".pi/agent/settings.json"), "utf8")).enabledModels; } catch {}
+			if (!models?.length) return this.post("⚠️ ~/.pi/agent/settings.json の enabledModels を読めない");
+			return this.ask({ method: "model", title: "この会話で使うモデル", options: models });
 		}
 		const [n, o] = [...this.asked].at(-1) ?? [];
 		if (o && !o.choices.length) { this.asked.delete(n); return this.send({ type: "extension_ui_response", id: o.id, value: text }); }

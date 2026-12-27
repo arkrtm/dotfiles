@@ -1,14 +1,28 @@
 {
-  "defaultProvider": "omlx",
-  "defaultModel": "Qwen3.6-35B-A3B-oQ3.5e-mtp",
+  "defaultProvider": "openai-codex",
+  "defaultModel": "gpt-6.2-sol",
   "defaultThinkingLevel": "high",
-  "enabledModels": ["omlx/Qwen3.6-35B-A3B-oQ3.5e-mtp"],
+  "enabledModels": [
+    "openai-codex/gpt-6.2-sol",
+    "openai-codex/gpt-6.3-astra",
+    "openai-codex/gpt-6.1-terra",
+    "openai-codex/gpt-6-luna",
+    "omlx/Qwen3.6-35B-A3B-oQ3.5e-mtp"
+  ],
   "theme": "onedark",
   "quietStartup": "header",
   "enableAnalytics": false,
+  "compaction": {
+    "modelOverrides": {
+      "openai-codex/gpt-6.2-sol": { "reserveTokens": 260000 },
+      "openai-codex/gpt-6.1-terra": { "reserveTokens": 260000 }
+    }
+  },
   "packages": [
     { "source": "npm:pi-tinymemory@0.1.0", "skills": [] },
     "git:github.com/obra/superpowers@v7.1.0",
+    "npm:@dietrichgebert/ponytail@5.4.0",
+    "npm:@tintinweb/pi-subagents@0.27.0",
     "npm:pi-web-access@0.49.0",
     "npm:@czottmann/pi-automode@1.18.0",
     "npm:@juicesharp/rpiv-ask-user-question@2.16.0",

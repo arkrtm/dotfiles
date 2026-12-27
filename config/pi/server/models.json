@@ -15,13 +15,6 @@
           "samplingParams": { "temperature": 0.6, "top_p": 0.95, "top_k": 20 },
           "contextWindow": 65536,
           "maxTokens": 16384
-        },
-        {
-          "id": "judge",
-          "name": "Qwen3.6 35B-A3B（auto mode の判定。考えずに答える）",
-          "contextWindow": 65536,
-          "maxTokens": 2048,
-          "samplingParams": { "reasoning_effort": "off", "temperature": 0 }
         }
       ]
     }

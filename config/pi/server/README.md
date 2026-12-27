@@ -1,9 +1,10 @@
 # サーバーの端末の pi
 
-自分のサービスを動かす mac（MacBook Air M4・32 GB を想定）でだけ、pi をローカルの LLM で動かし、Discord から使う。ほかの端末の pi は変わらない。
+自分のサービスを動かす mac（MacBook Air M4・32 GB を想定）でだけ、pi を Discord から使う。モデルと役はほかの端末と同じ GPT で、ローカルの LLM を予備に置く。ほかの端末の pi は変わらない。
 
 ```
-Discord ── bin/pi-discord ── pi（RPC） ── oMLX（127.0.0.1:8000） ── Qwen3.6-35B-A3B
+Discord ── bin/pi-discord ── pi（RPC） ── GPT（ChatGPT の枠）
+                                         └─ 予備: oMLX（127.0.0.1:8000） ── Qwen3.6-35B-A3B
 ```
 
 `install.sh --server` で入る。宣言は `dotfiles.server.toml`、手順は `setup/server.sh`。サーバーであることは `~/.config/dotfiles/server` が覚えている。
@@ -24,15 +25,19 @@ Discord ── bin/pi-discord ── pi（RPC） ── oMLX（127.0.0.1:8000）
      "channels": { "<チャンネル ID>": "~/services" }
    }
    ```
-5. `dotf run server`
+5. `~/services` で `pi` を開き、`/login` で ChatGPT（openai-codex）に、`/mcp` で linear にログインする
+6. コードの変更を main に入れるなら、`claude` でもログインする（ブランチのレビューは Claude がする。`codex-review`）。計画のレビューも使うなら `codex login`
+7. `dotf run server`
 
 スクリプトからの通知は `pi-discord send <文>`（最初のチャンネルに投稿する。pi もモデルも要らない）。
 
-チャンネルに普通に書けば答える。作業中に書けば割り込みになる。`!stop` で止め、`!new` で新しい会話にする。auto mode などの確認はボタンで答える。
+チャンネルに普通に書けば答える。作業中に書けば割り込みになる。`!stop` で止め、`!new` で新しい会話にする。`!model` でこの会話のモデルを替える。auto mode などの確認はボタンで答える。
 
 origin のあるリポジトリを編集させるには、先に一度 `integrate setup` する（しないと guard が編集を止める）。
 
-## モデル
+## 予備のモデル
+
+ChatGPT の枠が切れたとき・つながらないとき・内容を OpenAI に送りたくないときに、`!model` で選ぶ。**auto mode の判定は、予備を選んでも GPT（`gpt-6-luna`）がする**ので、判定の要る操作は、その内容が OpenAI に送られ、GPT が使えない間は止まる。読むだけ・話すだけなら予備だけで足りる。主役にしないのは、サーバーを直接触らせるには正確さと判定が足りず、17 GiB を占め続けるため。
 
 `Qwen3.6-35B-A3B-oQ3.5e-mtp`（Apache 2.0、メモリに載る重みは約 17 GiB）。同時に動くのは 3B だけの MoE なので、この mac でも速い（M4・32 GB で約 50 tok/s）。
 
@@ -42,13 +47,12 @@ origin のあるリポジトリを編集させるには、先に一度 `integrat
 - `memory_guard_tier` は `aggressive`。`balanced` では、Docker の VM（6 GB）と並べると、短い発言でも `prefill_memory_exceeded` で断られた。それでも出るときは、この mac のブラウザなどを閉じるか、VM のメモリを減らす
 - MTP（投機的な生成）は切ってある。メモリが増え、32 GB の端末では長い文脈の要求が断られた報告がある
 - 文脈は 64K まで（モデルは 256K まで扱える）。長くするなら `config/omlx/model_settings.json` と `models.json` を一緒に直す
-- auto mode の判定も同じモデルを `judge` の名前で、考えさせずに使う。メモリは増えない。判定は GPT より弱いので、消えて困るものは別に控えを取る
-- 検索（`web_search`）は OpenAI を使うので、使うなら pi で `/login` する。URL の取得は無しで動く
+- 10 分使わなければメモリから降ろす（`ttl_seconds`）。降りた後の最初の返事は、読み込みの分だけ遅い
 
 ## 罠
 
 - `users` に入れた人は、この mac で起動した人の権限でコマンドを動かせる。自分だけにし、アカウントの 2 要素認証を有効にする
-- モデルへの送信は端末の外に出ないが、Discord に出た発言（コードの引用も）は Discord に残る
+- 会話と、読んだファイルは OpenAI に送られる。Discord に出た発言（コードの引用も）は Discord に残る
 - 常駐は mac の画面でログインしている間だけ動く。再起動の後は、ログインするまで止まっている（自動ログインは FileVault と両立しない）
 - 閉じたまま動かすなら `sudo pmset -a disablesleep 1`（電源につないでおく。熱がこもるので、長い作業は遅くなる）
 - 控えを取るもの: `~/.config/pi-discord/`（token を含む）・`~/.local/state/pi-discord/`（会話）・tinymemory の記憶
@@ -62,5 +66,4 @@ origin のあるリポジトリを編集させるには、先に一度 `integrat
 | もの | 理由 |
 | -- | -- |
 | `piscord` | pi 0.86 未満だけに対応。`pi -p` で動かすので、確認に答えられない |
-| `pi-subagents` | 役のモデルが ChatGPT のもの。1 つのモデルを並べて動かしても速くならない |
-| ponytail・画面のための package | 文脈を軽く保つ（最初の読み込みが遅い）。Discord では画面を使わない |
+| 画面のための package | Discord では画面を使わない |

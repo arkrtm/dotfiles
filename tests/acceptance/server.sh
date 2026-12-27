@@ -25,13 +25,12 @@ T="$(trap '' HUP INT TERM; mktemp -d)"
 export TMPDIR="$T"
 
 m="$(sed -n 's|^REPO=.*/||p' "$ROOT/setup/server.sh")"
-chk "モデルの名前が揃っている（${m}）" same --arg m "$m" --slurpfile s "$P/settings.json" --slurpfile p "$P/models.json" --slurpfile o "$O/model_settings.json" \
-  '$s[0].defaultModel == $m and $s[0].enabledModels == ["omlx/" + $m] and $p[0].providers.omlx.models[0].id == $m and ($o[0].models | keys) == [$m]'
-chk "auto mode の判定のモデルが、pi と oMLX の両方にある" same --slurpfile a "$P/automode.json" --slurpfile p "$P/models.json" --slurpfile o "$O/model_settings.json" \
-  '($a[0].autoMode.classifierModel | ltrimstr("omlx/")) as $j | ($p[0].providers.omlx.models | any(.id == $j)) and ($o[0].models[].additional_aliases | index($j)) != null'
+chk "予備のモデルの名前が揃っている（${m}）" same --arg m "$m" --slurpfile s "$P/settings.json" --slurpfile p "$P/models.json" --slurpfile o "$O/model_settings.json" \
+  '($s[0].enabledModels | index("omlx/" + $m)) != null and ($p[0].providers.omlx.models | map(.id)) == [$m] and ($o[0].models | keys) == [$m]'
+chk "予備と画面のもののほかは、共通の設定と同じ" same --slurpfile a "$P/settings.json" --slurpfile b "$ROOT/config/pi/settings.json" \
+  '($a[0] | .enabledModels -= [.enabledModels[] | select(startswith("omlx/"))] | del(.packages)) == ($b[0] | del(.packages, .tidy))'
 chk "文脈の長さが揃っている" same --slurpfile p "$P/models.json" --slurpfile o "$O/model_settings.json" '[$p[0].providers.omlx.models[].contextWindow, $o[0].models[].max_context_window] | unique | length == 1'
 chk "pi のつなぎ先が oMLX の待ち受けと同じ" same --slurpfile p "$P/models.json" --slurpfile o "$O/settings.json" '$p[0].providers.omlx.baseUrl == "http://\($o[0].server.host):\($o[0].server.port)/v1"'
-chk "auto mode の規則は、判定のモデルのほかは共通のものと同じ" same --slurpfile a "$P/automode.json" --slurpfile b "$ROOT/config/pi/automode.json" '($a[0] | del(.autoMode.classifierModel)) == ($b[0] | del(.autoMode.classifierModel))'
 chk "package の版は共通のものと同じ" same --slurpfile a "$P/settings.json" --slurpfile b "$ROOT/config/pi/settings.json" '$a[0].packages - $b[0].packages == []'
 chk "モデルはコミットに固定" grep -qE '^REV=[0-9a-f]{40}$' "$ROOT/setup/server.sh"
 

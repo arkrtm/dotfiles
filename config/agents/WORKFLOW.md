@@ -25,7 +25,7 @@ flowchart LR
 | 10 | 統合 | `integrate` が関門を確かめて push する（チームの GitHub では PR を作る） | メイン（`integrate`） | — | チームの GitHub なら、PR をレビューしてマージする |
 | 11 | 統合の後 | `/wrap-up` をもう一度。Done にし、worktree と記憶を片づけ、次の作業を始める | メイン | opus・medium | — |
 
-- モデルは Claude Code のもの。Claude の 5.6 は、公式が medium から始めるよう勧めるので、間違いが後の工程に響く所だけ high にする。pi の役とモデルは `config/pi/agents/` にある（サーバーの端末の pi は役を使わず、ローカルの 1 つのモデルだけ）
+- モデルは Claude Code のもの。Claude の 5.6 は、公式が medium から始めるよう勧めるので、間違いが後の工程に響く所だけ high にする。pi の役とモデルは `config/pi/agents/` にある（サーバーの端末の pi も同じ。予備に、その端末のローカルのモデルもある）
 - チームの GitHub（kind が `pr`）では、10 で PR を作って次の issue へ進む。指摘と落ちた CI は Claude が読んで直し、11 はマージの後に行う。PR を出した後は rebase しない
 - Codex で作業するときは、同じ指示を読むがモデルの割り当ては使わない
 

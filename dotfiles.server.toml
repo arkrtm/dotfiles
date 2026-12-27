@@ -1,10 +1,9 @@
 # サーバーの端末（install.sh --server を実行した mac）だけに重ねる宣言。同じ配置先は、dotfiles.toml でなくこちらが勝つ（bin/dotf が後に読ませる）
 # 何をするものかと手順は config/pi/server/README.md
 [dotfiles]
-# pi: モデルをこの端末の oMLX だけにする
+# pi: 予備に、この端末の oMLX のモデルも使えるようにする。画面のための package は入れない
 "~/.pi/agent/settings.json/dotfiles" = { source = "config/pi/server/settings.json", merge = true }
 "~/.pi/agent/models.json" = "config/pi/server/models.json"
-"~/.pi/agent/extensions/pi-automode/config.json" = "config/pi/server/automode.json"
 
 # oMLX（自分でも書き込むので結合する）
 "~/.omlx/settings.json/dotfiles" = { source = "config/omlx/settings.json", merge = true }
