@@ -36,6 +36,14 @@ for (const [c, secret] of [
 	["cat w/.env*", true], ["cat w/*.pem", true], ["cat ~/.ssh/i*", true], ["cat ~/.ss?/id", true], ["cat w/.e[n]v", true], ["cat w/{ok.txt,.env}", true], ["cd w && cat .env{,.example}", true],
 	["cd w && cat ok.txt .env.example", false], ["cat w/ok*", false], ["cat w/*.txt", false], ["ls none/*", false], ["cd none && cat .env", false], ["rg 'a[' w/ok.txt", false],
 ]) eq(`移動と展開の後の秘密=${secret}: ${c}`, Boolean(g.secretInCommand(c, h)), secret);
+mkdirSync(`${w}/[id]`, { recursive: true });
+writeFileSync(`${w}/[id]/.env`, "x");
+for (const [c, secret, cwd = w] of [
+	["rg 'import .* from' ok.txt", false], ['rg "a .*" ok.txt', false], ["git log | sed 's/ .*//'", false], ["rg . '.env'", true], ['cat ".env"*', true],
+	["rg . '[id]/.env'", true], ["cat [id]/.env", true], ["rg . .env", true, `${w}/[id]`], ["cat .e*", true, `${w}/[id]`], ["cd -- [id] && rg . .env", true],
+	[`${"cd ../w && cd . && cd [id] && cd .. && ".repeat(10)} rg . ok.txt`, false],
+]) eq(`引用符・[ ]・多い cd=${secret}: ${c.slice(0, 60)}`, Boolean(g.secretInCommand(c, cwd)), secret);
+for (const c of ["print(2 * 3)", "re.findall(r'.*', s)"]) eq(`コードは展開しない: ${c}`, g.secretInCommand(c, w, false), undefined);
 if (process.platform === "win32") {
 	const back = (p) => p.replaceAll("/", "\\"), msys = (p) => p.replaceAll("\\", "/").replace(/^([A-Z]):/i, (_, d) => `/${d.toLowerCase()}`);
 	for (const p of [back(`${h}/.ssh/id`), msys(`${h}/.ssh/id`), `${h}/.SSH/ID`, "~\\.ssh\\id", ".ENV", "$USERPROFILE/.ssh/id", "~/AppData/Roaming/GitHub CLI/hosts.yml"]) eq(`Windows の秘密: ${p}`, g.isSecret(g.toPath(p, w)), true);

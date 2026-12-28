@@ -87,28 +87,37 @@ function braces(word: string): string[] {
 	return m ? m[2].split(",").flatMap((x) => braces(m[1] + x + m[3])) : [word];
 }
 
-/** シェルの glob が当たるパス。glob が無ければ、そのまま返す */
-function glob(path: string): string[] {
-	const at = path.split("/"), i = at.findIndex((x) => /[*?[]/.test(x));
-	if (i < 0) return [path];
-	const dir = at.slice(0, i).join("/") || "/";
+/** base から見て、シェルの glob が当たるパス */
+function glob(word: string, base: string): string[] {
+	const at = slash(word).split("/"), i = at.findIndex((x) => /[*?[]/.test(x));
+	if (i < 0) return [toPath(word, base)];
+	const dir = toPath(i ? `${at.slice(0, i).join("/")}/` : ".", base);
 	try {
 		const re = new RegExp(`^${at[i].replace(/[.+^${}()|\\]/g, "\\$&").replace(/\[!/g, "[^").replace(/\*/g, ".*").replace(/\?/g, ".")}$`, WIN ? "i" : "");
-		return readdirSync(`${dir}/`).filter((n) => re.test(n) && (n[0] !== "." || at[i][0] !== "*")).flatMap((n) => glob([...at.slice(0, i), n, ...at.slice(i + 1)].join("/")));
+		const names = readdirSync(dir).filter((n) => re.test(n) && (n[0] !== "." || at[i][0] === "."));
+		return names.flatMap((n) => (i + 1 < at.length ? glob(at.slice(i + 1).join("/"), join(dir, n)) : [toPath(n, dir)]));
 	} catch {
 		return []; // 読めない場所と、glob として正しくない語
 	}
 }
 
-/** コマンドの語のうち、実在する秘密のファイルを指すもの。cd・-C の行き先からも探す */
-export function secretInCommand(command: string, cwd: string): string | undefined {
-	const words = command.split(/[\s'"`;&|()<>=]+/), bases = [cwd];
-	return words.find((w, i) => {
-		if (!w || w.startsWith("-")) return false;
-		const paths = braces(w).flatMap((x) => bases.flatMap((b) => glob(toPath(x, b)))).map((p) => toPath(p, cwd));
-		if (/^(cd|pushd|-C)$/.test(words[i - 1] ?? "")) bases.push(...paths);
-		return paths.some((p) => isSecret(p) && existsSync(p));
-	});
+/**
+ * コマンドの語のうち、実在する秘密のファイルを指すもの。cd・-C の行き先からも探す。
+ * expand は、シェルと同じく引用符の外の glob と {} を開く（Python などのコードでは開かない）
+ */
+export function secretInCommand(command: string, cwd: string, expand = true): string | undefined {
+	const QUOTED = "\0"; // 引用符の中にあった印。語を文字どおりに読む
+	const marked = command.replace(/'[^']*'|"[^"]*"/g, (q) => q.replace(/[*?[{]/g, `${QUOTED}$&`));
+	const bases = new Set([cwd]);
+	let before = "";
+	for (const word of marked.split(/[\s'"`;&|()<>=]+/)) {
+		if (!word || (word.startsWith("-") && word !== "-C")) continue;
+		const w = word.replaceAll(QUOTED, ""), open = expand && w === word ? braces(w) : [];
+		const paths = [...bases].flatMap((b) => [toPath(w, b), ...open.flatMap((x) => glob(x, b))]);
+		if (paths.some((p) => isSecret(p) && existsSync(p))) return w;
+		if (/^(cd|pushd|-C)$/.test(before)) for (const p of paths) if (existsSync(p)) bases.add(p);
+		before = w;
+	}
 }
 let bash: string | undefined;
 /** Git for Windows の bash.exe。pi が使うものと同じく、git.exe の場所から探す（PATH の bash は WSL のことがある） */
@@ -154,7 +163,7 @@ export default function guard(pi: ExtensionAPI) {
 		if (typeof command === "string") {
 			const reason = deniedCommand(command);
 			if (reason) return { block: true, reason };
-			const secret = secretInCommand(command, ctx.cwd);
+			const secret = secretInCommand(command, ctx.cwd, typeof input.code !== "string");
 			if (secret) return { block: true, reason: `秘密のファイルなので使わない: ${secret}` };
 		}
 		if (typeof input.path !== "string") return;
