@@ -1,6 +1,7 @@
 # tests
 
 コミットの前に `sh scripts/check`。追加で何を通すかは [CLAUDE.md](../CLAUDE.md)。
+Windows 本体では `sh scripts/check` が通らないので、代わりに `pwsh -NoProfile -File windows/tests/run.ps1` と、変更箇所に対応する個別の検査を実行する。Linux の検査は PR の CI で確かめる。
 
 - `V=1 sh tests/acceptance/<名前>.sh` で 1 本だけ、通った項目も出して実行する
 - 環境の都合で走らせない検査は `省いた …` と出る。道具（nvim・tmux・pi など）が PATH に無いと省かれるので、`install.sh` を済ませた端末で通す
