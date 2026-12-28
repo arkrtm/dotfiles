@@ -18,7 +18,7 @@
 | -- | -- |
 | brainstorming | `/issue` の要件と受け入れ条件の合意 |
 | using-git-worktrees | `/issue` が作る worktree（「Git」の節） |
-| subagent-driven-development・executing-plans | 「モデルの割り当て」の表（タスクごとに実装と検証のサブエージェント） |
+| subagent-driven-development・executing-plans | 「モデルの割り当て」の表 |
 | requesting-code-review | `codex-review`（「レビュー」の節） |
 | finishing-a-development-branch | `integrate`（「Git」の節）と `/wrap-up` |
 
@@ -40,11 +40,11 @@
 
 ## レビュー
 
-レビューは `codex-review` に任せる（計画は Codex、ブランチは Claude。読み取り専用で、ファイルは変えない）。レビュー役は指摘を「直す」と「参考」に分ける（分け方は `codex-review` が渡す）。FAIL の理由になるのは「直す」だけ:
+レビューは `codex-review` に任せる（計画は Codex（pi は Claude）、ブランチは Claude。読み取り専用で、ファイルは変えない）。レビュー役は指摘を「直す」と「参考」に分ける（分け方は `codex-review` が渡す）。FAIL の理由になるのは「直す」だけ:
 
-- 計画書ができたら `codex-review plan <計画書>` を 1 回だけ実行し、「直す」の指摘を計画書に反映して実装に入る（計画のレビューはやり直さない）
-- 実装が終わったら、ブランチ全体を `codex-review branch` でレビューする（ベースの既定は `origin/<integrate setup の base>`）。最後の行が `VERDICT: PASS` になるまで「直す」の指摘を直して実行し直す。2 回目からは、codex-review が前回の「直す」が直ったかと、その後の修正の差分だけを見させる（新しい粗探しはしない。rebase や取り込み（merge）だけで差分の中身が前回の PASS と同じなら、その結果を引き継ぐ。rebase と修正が重なれば前後の比較だけを見て、取り込み（merge）と修正が重なれば全体を見直す）。2 往復で PASS にならなければ、統合せず `notify "<理由>"` で知らせて人を待つ
-- `codex-review branch` が「レビューが止まりました」と知らせたら（Claude の枠が切れた・ログインしていない）、自分でレビューを代わったり別のモデルに替えたりせず、人を待つ
+- 計画書ができたら `codex-review plan <計画書>`（pi は `codex-review plan-pi <計画書>`。Codex は使わない）を 1 回だけ実行し、「直す」の指摘を計画書に反映して実装に入る（指摘が返ったらやり直さない。自分で直せる原因（パスの誤りなど）で結果が出なければ結果に数えず、直して一度だけ再試行する）
+- 実装が終わったら、ブランチ全体を `codex-review branch` でレビューする（ベースの既定は `origin/<integrate setup の base>`）。最後の行が `VERDICT: PASS` になるまで「直す」の指摘を直して実行し直す。2 回目からは、codex-review が前回の「直す」が直ったかと、その後の修正の差分だけを見させる（rebase や取り込み（merge）だけで差分の中身が前回の PASS と同じなら、その結果を引き継ぐ。rebase と修正が重なれば前後の比較だけを見て、取り込み（merge）と修正が重なれば全体を見直す）。2 往復で PASS にならなければ、統合せず `notify "<理由>"` で知らせて人を待つ
+- `codex-review branch` か `codex-review plan-pi` が「レビューが止まりました」と知らせたら（Claude の枠が切れた・ログインしていない）、再試行せず、自分で代わったり別のモデルに替えたりせず、人を待つ（自分で直せる原因は上の再試行）
 - 「参考」の指摘は直さず、作業中の issue の本文に書く（Backlog の issue に起こすかは `/wrap-up` で決める）
 
 ## モデルの割り当て
@@ -54,14 +54,14 @@ Claude Code と pi（Codex には適用しない）。pi の役とモデルは `
 | フェーズ | 担当 | model・effort |
 | -- | -- | -- |
 | 設計・計画 | サブエージェント | `opus`・`high` |
-| 計画のレビュー | Codex（`codex-review plan`） | gpt-6.2-sol xhigh |
+| 計画のレビュー | Codex（`codex-review plan`）。pi は Claude（`codex-review plan-pi`） | gpt-6.2-sol xhigh。pi は `opus` high |
 | 実装（plan のタスクごと） | サブエージェント | `sonnet`・`medium` |
 | 検証（受け入れ条件を実際に動かす） | 実装と別のサブエージェント | `opus`・`high` |
 | ブランチのレビュー | Claude の別セッション（`codex-review branch`） | `opus` high（再レビューは medium） |
 | 広い検索 | Explore | `model: haiku`（渡さないとメインのモデルになる） |
 
 - 依頼には Linear の本文（要件・受け入れ条件）と読むファイルを渡す
-- Agent の description は役割名とコロンで始める（例: `plan: 計画を書く`）。役割名は 設計・計画が `plan`、実装が `impl`、検証が `verify`、広い検索が `explore`（herdr の中では agent-pane がサブエージェントの pane の名前に出す）
+- Agent の description は役割名とコロンで始める（例: `plan: 計画を書く`）。役割名は 設計・計画が `plan`、実装が `impl`、検証が `verify`、広い検索が `explore`
 - サブエージェントは人に質問できない。設計の役は迷う点を推測で埋めず、質問として返させる。メインが人に聞き、答えを渡して続けさせる
 
 ## Git
@@ -71,21 +71,21 @@ Claude Code と pi（Codex には適用しない）。pi の役とモデルは `
 - リポジトリごとに一度 `integrate setup` で種類（kind）・`<最上位>`（base）・テストのコマンド（test）を決める（設定は `~/.config/integrate/repos/`。リポジトリの外）。`integrate setup --show` で今の設定を見る。無ければ `integrate setup` を引数なしで実行して推測を見て、ユーザーに選択肢で確かめてから `--kind`・`--base`・`--test` で渡す。既にある設定の上書き（`--force`）は人が端末で行う。設定が無いと Claude Code と pi では編集をフック（`integrate-hook`）が止める
 - kind:
   - `bare`（サーバーの bare）・`github`（自分の GitHub）: 一人の開発。integrate が関門の後に `<最上位>` へ直接 push する（PR は作らない）
-  - `pr`（書き込み権限のあるチームの GitHub）: integrate はブランチを push して `<最上位>` に向けた PR を作るところまで。マージはチーム。PR を出した後は rebase せず（push が早送りでなくなる）、`<最上位>` が進んだら `git merge origin/<最上位>` で取り込む（衝突は解決してコミットする）。チームが PR のブランチを進めたら（Update branch・直接のコミット）`git merge origin/feature/<作業内容>` で取り込む。修正（人のレビューの指摘・落ちた CI。`gh pr view --comments`・`gh pr checks` で読む）はコミットを足して integrate をやり直す
+  - `pr`（書き込み権限のあるチームの GitHub）: integrate はブランチを push して `<最上位>` に向けた PR を作るところまで。マージはチーム。PR を出した後は rebase せず、`<最上位>` が進んだら `git merge origin/<最上位>` で取り込む（衝突は解決してコミットする）。チームが PR のブランチを進めたら（Update branch・直接のコミット）`git merge origin/feature/<作業内容>` で取り込む。修正（人のレビューの指摘・落ちた CI。`gh pr view --comments`・`gh pr checks` で読む）はコミットを足して integrate をやり直す
 - ブランチは `feature/<作業内容>`（英小文字とハイフン）。worktree は元のチェックアウト（`git worktree list --porcelain` の先頭。以下 `<元>`）の下に作る: `git -C <元> fetch` の後、`git -C <元> worktree add --no-track -b feature/<作業内容> <元>/.worktrees/<作業内容> origin/<最上位>`。作るのは `/issue`
 - コミット: 構造の変更（`refactor:`）と振る舞いの変更（`feat:`・`fix:`）を別にする。テストと実装は同じコミットにし、どのコミットでもテストが通る状態にする。メッセージは英語で最大 3 行（1 行目は型付きの件名、命令形、50 文字以内。必要なら空行の後に理由を 1 行）
-- Linear と superpowers の情報（issue 番号・題・URL、受け入れ条件の番号、プロジェクトや文書の名前、spec・plan の中身やパス、Task の番号、skill の名前）は、リポジトリに入るもの（コード・コメント・テスト・文書・指示ファイル・コミット・PR・ブランチ名）に書かない（個人の作業の道具で、プロジェクトに関係ないため）。理由が要る所には理由の文を書く（仕組みや設計の判断を、コードから分かる形で README などに書くのは構わない）。issue 番号は integrate が止める。dotfiles だけは Linear・superpowers の使い方の説明と設定を書いてよい（実際の番号は書かない）
+- Linear と superpowers の情報（issue 番号・題・URL、受け入れ条件の番号、プロジェクトや文書の名前、spec・plan の中身やパス、Task の番号、skill の名前）は、リポジトリに入るもの（コード・コメント・テスト・文書・指示ファイル・コミット・PR・ブランチ名）に書かない。理由が要る所には理由の文を書く（仕組みや設計の判断を、コードから分かる形で README などに書くのは構わない）。issue 番号は integrate が止める。dotfiles だけは Linear・superpowers の使い方の説明と設定を書いてよい（実際の番号は書かない）
 - 統合の前の順番: `git fetch` → `git rebase origin/<最上位>`（`bare`・`github` は毎回、`pr` は PR を出す前だけ。出した後は `git merge origin/<最上位>`）→ `codex-review branch` → `integrate`（setup の test は integrate が実行する。前に同じテストを実行しない）。レビューの後に変えたら、レビューからやり直す
-- 統合は `integrate` だけで行う（`git push`・`gh pr merge` を直接使わない。Claude Code と pi では禁止）。integrate は関門（一覧は dotfiles の `bin/integrate` の先頭のコメント。安いものから確かめ、テストは最後）を確かめ、1 つでも欠けたら統合せず `notify` して止まる。直せる理由だけ直してレビューからやり直し、直せなければ人を待つ。秘密か issue 番号で止まったら、含むコミットを作り直す（後のコミットで消しても履歴ごと push される）。テストや検査を弱める必要があれば、理由を書いて人に `integrate --human-approved` を頼む
-- `<最上位>` への push が早送りでなく拒否されたら（`<最上位>` が進んだ）、fetch・rebase・テスト・レビューからやり直す。bare は早送りでない push とブランチの削除を拒む（`config/git/config`）ので、feature ブランチは bare に push しない
+- 統合は `integrate` だけで行う（`git push`・`gh pr merge` を直接使わない。Claude Code と pi では禁止）。integrate は関門（一覧は dotfiles の `bin/integrate` の先頭）を確かめ、1 つでも欠けたら統合せず `notify` して止まる。直せる理由だけ直してレビューからやり直し、直せなければ人を待つ。秘密か issue 番号で止まったら、含むコミットを作り直す。テストや検査を弱める必要があれば、理由を書いて人に `integrate --human-approved` を頼む
+- `<最上位>` への push が早送りでなく拒否されたら、fetch・rebase・テスト・レビューからやり直す。bare はブランチを消せないので、feature ブランチは bare に push しない
 - 強制 push はしない
 
 ## Linear（タスク管理）
 
-会話はあとから見返せないので、**後から Linear だけ見れば作業内容と状況が分かる**状態を保つ。遠慮せず issue を作り、状態を更新してよい。
+**後から Linear だけ見れば作業内容と状況が分かる**状態を保つ。遠慮せず issue を作り、状態を更新してよい。
 
 - 作業の起点に issue が無ければ作る（数分で終わる小さな修正だけは任意。issue が無ければコミットメッセージが記録）。issue があれば `/issue ARK-nn` で始める（「ARK-nn をやって」と言われたときも）
-- 要件と受け入れ条件、設計の決定は、コメントではなく issue の**本文**に書く（最新が 1 か所で分かるように。本文が正本）。計画（plan）の全文はファイルにして、元のチェックアウトの `<元>/.superpowers/plans/<ARK-nn>-<名前>.md` に置き（worktree の中に置くと worktree の削除で消える。`.superpowers/` は dotfiles のグローバル gitignore で全リポジトリから除外）、本文にはそのパスを書く。リポジトリに `docs/superpowers/` のファイルは作らない
+- 要件と受け入れ条件、設計の決定は、コメントではなく issue の**本文**に書く（本文が正本）。計画（plan）の全文はファイルにして、元のチェックアウトの `<元>/.superpowers/plans/<ARK-nn>-<名前>.md` に置き（worktree の中に置くと worktree の削除で消える。`.superpowers/` は dotfiles のグローバル gitignore で全リポジトリから除外）、本文にはそのパスを書く。リポジトリに `docs/superpowers/` のファイルは作らない
 - 状態: 着手で In Progress。コミット済み・未マージの間はそのまま（コメントに「未マージ」と書く）。kind が `pr` で PR を出したら In Review にし（チームに無ければ In Progress のまま、PR の url と「マージ待ち」をコメントする）、次の issue に進んでよい（片づけはマージの後の `/wrap-up`）。マージした、または統合しないと決めた後に Done（統合の判断と一緒に確認してよい）。手を止める理由があれば Blocked や Backlog に戻す
 - コメントは節目だけ: 要件・計画の合意、方針変更、詰まった点、途中で止めるとき（状態と次の手順。tinymemory は端末ごとなので、別の端末で続けるにはここが要る）、完了（統合の前に、作業ブランチの上で `/wrap-up`。コメントはコミットと、検証のコマンドと結果だけ。決定と参考は本文に書く。「Git」の節の方法で統合するより先。統合の後にもう一度 `/wrap-up` で片づける）
 - 子 issue は、セッションやブランチをまたぐ作業に分けるときだけ作る。1 つのブランチで終わる内訳は、本文のチェックリストに書く
@@ -94,12 +94,12 @@ Claude Code と pi（Codex には適用しない）。pi の役とモデルは `
 
 ## スクリーンショット
 
-ユーザーが「スクショ」「スクリーンショット」「今撮った画像」などと言ったら、WSL では Windows のピクチャの `Screenshots`（Windows のスニッピングツールが撮影のたびに保存する）の最新ファイルを、ファイルを読むツールで見る。ユーザー名は固定せず glob で書く。次のコマンドが新しい順にパスを出す:
+ユーザーが「スクショ」「スクリーンショット」「今撮った画像」などと言ったら、WSL では Windows のピクチャの `Screenshots`の最新ファイルを、ファイルを読むツールで見る。ユーザー名は固定せず glob で書く。次のコマンドが新しい順にパスを出す:
 
 ```sh
 ls -t /mnt/c/Users/*/Pictures/Screenshots/*.png | head
 ```
 
-- ファイル名は `スクリーンショット YYYY-MM-DD HHMMSS.png`（保存時刻。空白を含むのでパスは引用する）。「さっきの 2 枚」なら新しい順に 2 枚。時刻の指定があればファイル名で探す
+- ファイル名は `スクリーンショット YYYY-MM-DD HHMMSS.png`（保存時刻。パスは引用する）。「さっきの 2 枚」なら新しい順に 2 枚。時刻の指定があればファイル名で探す
 - ネイティブの Windows では `~/Pictures/Screenshots/*.png`
-- WSL 以外の端末（ネイティブの Windows を除く）にはスクショを見る手段が無い（どこからも転送していない）。そう伝える
+- WSL 以外の端末（ネイティブの Windows を除く）にはスクショを見る手段が無い。そう伝える

@@ -1,7 +1,8 @@
 #!/bin/sh
 # codex-review の受け入れ検査: 偽の codex と claude を PATH の先頭に置き、使い方の誤りは終了コード 2、
 # plan は codex exec を読み取り専用の sandbox・effort xhigh で、branch は claude -p を読み取りのツールだけ・effort high（再レビューは medium）で、
-# 計画書のパス／<ベース>...HEAD と VERDICT を含むプロンプトで呼ぶこと、branch は API キーを渡さず、サブスクのログインでなければ・枠が切れたら知らせて止まること、
+# 計画書のパス／<ベース>...HEAD と VERDICT を含むプロンプトで呼ぶこと、plan-pi は codex を呼ばず claude -p を呼び出し元のディレクトリのまま
+# 計画書の絶対パスと --add-dir で呼び、REVIEW: DONE で終わらなければ失敗し、結果を保存しないこと、branch は API キーを渡さず、サブスクのログインでなければ・枠が切れたら知らせて止まること、
 # branch は結果を <共通ディレクトリ>/codex-review/<日時>-branch-<merge-base>-<HEAD>.md に保存すること、
 # 依頼文に「直す」と「参考」の仕分けの規則を含めること、引数なしの branch は integrate setup の base（origin/<base>）と比べ、設定が無ければ 2 で使い方、
 # 2 回目からは、同じ merge-base への結果のうち今の HEAD の祖先で最新のものの本文と <その HEAD>...<HEAD> で再レビューを依頼し、無ければ全体。前回を読めなければ止まること、
@@ -23,6 +24,7 @@ mkdir -p "$T/bin"
 # claude は依頼文を標準入力で受けるので args に足し、API キーが渡れば key に書き、VERDICT: PASS を返す
 cat > "$T/bin/codex" <<SH
 #!/bin/sh
+echo x >> "$T/codex-called"
 for a in codex "\$@"; do printf '%s\n' "\$a"; done > "$T/args"
 cat > "$T/stdin"
 SH
@@ -31,10 +33,12 @@ cat > "$T/bin/claude" <<SH
 if [ "\$1" = auth ]; then printf '{\n  "loggedIn": true,\n  "authMethod": "%s",\n  "apiProvider": "firstParty"\n}\n' "\${AUTH-claude.ai}"; exit; fi
 for a in claude "\$@"; do printf '%s\n' "\$a"; done > "$T/args"
 cat >> "$T/args"
+pwd -P > "$T/cwd"
 [ -z "\${ANTHROPIC_API_KEY:-}\${ANTHROPIC_AUTH_TOKEN:-}\${CLAUDE_CODE_USE_BEDROCK:-}" ] || echo key > "$T/key"
 # LIMIT があれば、枠が切れたときの文だけを返す（終了コードは 0。VERDICT が無い）
 if [ -n "\${LIMIT:-}" ]; then echo "You've hit your limit"; exit 0; fi
-printf '指摘なし\nVERDICT: PASS\n'
+# DONE があれば、計画のレビューの返答
+if [ -n "\${DONE:-}" ]; then printf '指摘なし\nREVIEW: DONE\n'; else printf '指摘なし\nVERDICT: PASS\n'; fi
 # MOVE があれば、レビューの途中で HEAD を動かす
 [ -z "\${MOVE:-}" ] || git commit -q --allow-empty -m moved
 # FAILRC があれば、結果を書いた後に異常終了する
@@ -48,13 +52,13 @@ cd "$T" || exit 1
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
 git init -q -b main && git commit -q --allow-empty -m base && git branch dev && git checkout -q -b feature/x && git commit -q --allow-empty -m work
-printf '%s\n' bin args stdin key notified x.md err >> .git/info/exclude # 検査の道具は作業ツリーの変更に数えない
+printf '%s\n' bin args stdin key notified x.md err cwd codex-called 'plans dir' nogit out >> .git/info/exclude # 検査の道具は作業ツリーの変更に数えない
 exec </dev/null # 偽の codex が呼んだ側の端末を待たないように（標準入力を渡すかは下の echo leaked で確かめる）
 
-for args in "" foo plan "plan missing.md" branch; do
+for args in "" foo plan "plan missing.md" plan-pi "plan-pi missing.md" branch; do
   # shellcheck disable=SC2086 # 語に分けて渡す
   sh "$CR" $args 2>"$T/err" >/dev/null; rc=$?
-  [ "$rc" = 2 ] && grep -q usage "$T/err" && [ ! -e "$T/args" ] && ok "codex-review ${args:-（引数なし）} は 2 で使い方を出す" || ng "codex-review ${args:-（引数なし）}: rc=$rc err=$(cat "$T/err")"
+  [ "$rc" = 2 ] && grep -q usage "$T/err" && [ ! -e "$T/args" ] && [ ! -e "$T/codex-called" ] && ok "codex-review ${args:-（引数なし）} は 2 で使い方を出す" || ng "codex-review ${args:-（引数なし）}: rc=$rc err=$(cat "$T/err")"
 done
 
 has() { grep -qx -- "$1" "$T/args"; }
@@ -76,6 +80,46 @@ echo leaked | sh "$CR" plan x.md; rc=$?
 has --skip-git-repo-check && ok "plan は git のリポジトリの外でも動く（--skip-git-repo-check）" || ng "plan に --skip-git-repo-check が無い"
 triage && once && ok "plan は仕分けの規則を渡す" || ng "plan に仕分けの規則が無い: $(cat "$T/args" 2>/dev/null)"
 [ -e "$T/stdin" ] && [ ! -s "$T/stdin" ] && ok "codex に標準入力を渡さない（入力の終わりを待って止まらない）" || ng "codex に標準入力が渡る: $(cat "$T/stdin" 2>/dev/null)"
+# plan-pi: pi の計画のレビュー。codex は呼ばず claude に頼む。計画書は呼び出し元と別のディレクトリ（名前に空白）
+mkdir -p "$T/plans dir" "$T/.git/codex-review" "$T/nogit"; echo plan > "$T/plans dir/my plan.md"; echo keep > "$T/.git/codex-review/keep.md"
+reviews() { ls -A "$T/.git/codex-review"; cat "$T/.git/codex-review/"*; }
+before="$(reviews)"
+rm -f "$T/args" "$T/codex-called" "$T/key"
+ANTHROPIC_API_KEY=k ANTHROPIC_AUTH_TOKEN=k CLAUDE_CODE_USE_BEDROCK=1 DONE=1 sh "$CR" plan-pi "plans dir/my plan.md" >"$T/out" 2>"$T/err"; rc=$?
+[ "$rc" = 0 ] && grep -qx '指摘なし' "$T/out" && ok "plan-pi は claude の本文を出して 0 で終わる" || ng "plan-pi: rc=$rc $(cat "$T/out" "$T/err")"
+[ ! -e "$T/codex-called" ] && ok "plan-pi は codex を呼ばない" || ng "plan-pi が codex を呼ぶ"
+asks high && triage && once && ok "plan-pi は読み取り専用・effort high で、仕分けの規則を渡す" || ng "plan-pi の依頼: $(cat "$T/args" 2>/dev/null)"
+[ ! -e "$T/key" ] && ok "plan-pi は API キーやクラウド経由の設定を claude に渡さない" || ng "plan-pi: claude に API キーが渡る"
+add="$(sed -n '/^--add-dir$/{n;p;}' "$T/args")"
+[ -n "$add" ] && [ "$(cd "$add" && pwd -P)" = "$(cd "$T/plans dir" && pwd -P)" ] && sed -n '/^--add-dir$/{n;n;p;}' "$T/args" | grep -q '^--' \
+  && ok "plan-pi は計画書のディレクトリだけを --add-dir で渡し、後ろに別のオプションを置く" || ng "--add-dir: $(cat "$T/args" 2>/dev/null)"
+grep -qF "$add/my plan.md" "$T/args" && grep -qF '読めなければ、REVIEW: DONE を書かず' "$T/args" \
+  && ok "plan-pi は計画書の絶対パスと、読めなければ REVIEW: DONE を書かない指示を渡す" || ng "plan-pi の依頼文: $(cat "$T/args" 2>/dev/null)"
+# Windows の claude は MSYS の /c/... を読めないので、依頼文のパスは C:/... の形
+if command -v cygpath >/dev/null 2>&1; then
+  case "$add" in [A-Za-z]:/*) ok "plan-pi のパスは Windows の形" ;; *) ng "plan-pi のパスが Windows の形でない: $add" ;; esac
+fi
+[ "$(cat "$T/cwd")" = "$(pwd -P)" ] && ok "plan-pi は呼び出し元のディレクトリで claude を起動する" || ng "plan-pi の起動場所: $(cat "$T/cwd")"
+# pistop <説明> <環境変数>…: 失敗は終了コード 1・stderr・notify
+pistop() {
+  pd="$1"; shift; rm -f "$T/notified"
+  env "$@" sh "$CR" plan-pi "plans dir/my plan.md" >/dev/null 2>"$T/err"; rc=$?
+  [ "$rc" = 1 ] && [ -s "$T/err" ] && [ -s "$T/notified" ] && ok "plan-pi: ${pd}は知らせて失敗する" || ng "plan-pi ${pd}: rc=$rc $(cat "$T/err")"
+}
+rm -f "$T/args"
+pistop 未ログイン AUTH=none DONE=1
+pistop "API キーのログイン" AUTH=api_key DONE=1
+[ ! -e "$T/args" ] && ok "plan-pi はサブスクのログインでなければ頼まない" || ng "plan-pi がログインなしで頼む"
+pistop 異常終了 FAILRC=1 DONE=1
+pistop 枠切れ LIMIT=1 DONE=1
+pistop "REVIEW: DONE の無い返答" DONE=
+[ ! -e "$T/codex-called" ] && ok "plan-pi は失敗しても codex で代用しない" || ng "plan-pi が失敗の後に codex を呼ぶ"
+[ "$(reviews)" = "$before" ] && ok "plan-pi は codex-review/ の結果を変えない" || ng "plan-pi が結果を変える: $(reviews)"
+# git の外でも、止まる理由だけを出す
+(cd "$T/nogit" && GIT_CEILING_DIRECTORIES="$T" && export GIT_CEILING_DIRECTORIES && ! git rev-parse 2>/dev/null && AUTH=none sh "$CR" plan-pi "../plans dir/my plan.md" 2>"$T/err"); rc=$?
+[ "$rc" = 1 ] && ! grep -q 'fatal' "$T/err" && ok "plan-pi は git の外で止まっても git のエラーを出さない" || ng "git の外: rc=$rc $(cat "$T/err")"
+rm -rf "$T/.git/codex-review"
+
 rm -f "$T/args"; ANTHROPIC_API_KEY=k ANTHROPIC_AUTH_TOKEN=k CLAUDE_CODE_USE_BEDROCK=1 sh "$CR" branch main
 [ ! -e "$T/key" ] && ok "branch は API キーやクラウド経由の設定を claude に渡さない（従量課金にしない）" || ng "claude に API キーが渡る"
 asks high && grep -qF "$(git merge-base main HEAD)...$(git rev-parse HEAD)" "$T/args" && grep -q 'VERDICT: PASS' "$T/args" \
