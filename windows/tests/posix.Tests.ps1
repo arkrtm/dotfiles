@@ -91,6 +91,18 @@ Describe 'Git Bash で動くもの' -Skip:$NoBash {
     }
   }
 
+  Context 'bin/dotf' {
+    It 'Windows では mise を呼ばずに止まる（一時ホームを渡しても、mise は本物のホームのリンクを付け替える）' {
+      $mark = Join-Path $Tmp 'mise-called'
+      $fake = Join-Path $Tmp 'fake-mise'
+      [IO.File]::WriteAllText($fake, "#!/bin/sh`necho x > `"`$MARK`"`n", $Utf8)
+      $r = Invoke-Proc $Bash @("$RootFwd/bin/dotf", 'dot', 'status') -Environment @{ HOME = $Tmp; DOTFILES_MISE = ($fake -replace '\\', '/'); DOTFILES_ALLOW_WORKTREE = '1'; MARK = ($mark -replace '\\', '/') } -WorkingDirectory $Tmp
+      $r.ExitCode | Should -Be 1
+      $r.Err | Should -Match 'windows/install\.ps1'
+      Test-Path -LiteralPath $mark | Should -BeFalse
+    }
+  }
+
   Context 'posix/shims/jq' -Skip:$NoJq {
     It 'jq.exe の出力に CR が無い' {
       $r = Invoke-Proc $Bash @('-c', 'printf ''{"a":[1,2]}'' | "$1" ".a[]"', '_', "$RootFwd/windows/posix/shims/jq") -WorkingDirectory $Tmp

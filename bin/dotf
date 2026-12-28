@@ -4,6 +4,10 @@
 #   サーバーの端末（~/.config/dotfiles/server がある。install.sh --server が置く）では、dotfiles.server.toml も重ねる
 #   DOTFILES_MISE  使う mise（既定は ~/.local/bin/mise。検査が一時ホームで使う）
 set -eu
+# Windows の mise は HOME を見ず本物のホームに置く（検査の一時ホームでも、本物のリンクを付け替える）ので、動かさない
+case "$(uname -s)" in
+  MINGW* | MSYS* | CYGWIN*) echo "$(basename "$0"): Windows では実行しない（windows/install.ps1 を使う）" >&2; exit 1 ;;
+esac
 self="$0"
 while [ -L "$self" ]; do # リンク（~/.local/bin/dotf）をたどって、リポジトリの場所を得る
   t="$(readlink "$self")"
