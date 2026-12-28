@@ -9,7 +9,7 @@
  * 抑止であって隔離ではない（pi は起動した人の権限で動く）。Bash は、コマンドの位置の語と、実在するパスの語だけを見る。
  */
 import { spawnSync, type SpawnSyncOptionsWithStringEncoding } from "node:child_process";
-import { existsSync, readdirSync, realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -81,29 +81,15 @@ export function isProtected(path: string): boolean {
 	return (inHome(path) ?? "").startsWith(".config/integrate/") || /\/(\.git|[^/]+\.git)\/codex-review\//.test(same(path));
 }
 
-/** 秘密のファイルの名前に見える glob（.env*・*.pem・~/.ssh/id_*）が、秘密のある場所を指すか。シェルの展開はまねない */
-function globsSecret(path: string): boolean {
-	const [, head, tail] = /^([^*?[{]*)[*?[{](?:.*[*?\]}])?(.*)$/.exec(same(basename(path))) ?? [];
-	if (head === undefined || !(isSecret(path) || isSecret(path.replace(/[*?[{][^/]*$/, "")))) return false;
-	try {
-		return readdirSync(dirname(path)).some((n) => same(n).startsWith(head) && same(n).endsWith(tail) && isSecret(join(dirname(path), n)));
-	} catch {
-		return false;
-	}
-}
-
-/** コマンドの語のうち、実在する秘密のファイルを指すもの。cd・-C の行き先からも探す */
+/** コマンドの語のうち、実在する秘密のファイルを指すもの */
 export function secretInCommand(command: string, cwd: string): string | undefined {
-	const bases = new Set([cwd]);
-	let before = "";
 	return command.split(/[\s'"`;&|()<>=]+/).find((w) => {
-		if (!w || (w.startsWith("-") && w !== "-C")) return false;
-		const paths = [...bases].map((b) => toPath(w, b));
-		if (/^(cd|pushd|-C)$/.test(before)) for (const p of paths) if (existsSync(p)) bases.add(p);
-		before = w;
-		return paths.some((p) => (isSecret(p) && existsSync(p)) || globsSecret(p));
+		if (!w || w.startsWith("-")) return false;
+		const p = toPath(w, cwd);
+		return isSecret(p) && existsSync(p);
 	});
 }
+
 let bash: string | undefined;
 /** Git for Windows の bash.exe。pi が使うものと同じく、git.exe の場所から探す（PATH の bash は WSL のことがある） */
 export function gitBash(): string {

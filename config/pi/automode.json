@@ -11,7 +11,10 @@
       "bash(git status*)", "bash(git diff*)", "bash(git log*)", "bash(git show*)",
       "bash(git rev-parse*)", "bash(git merge-base*)", "bash(git ls-files*)", "bash(git worktree list*)", "bash(git branch --show-current)",
       "bash(git fetch)", "bash(git fetch origin)",
-      "bash(cd .worktrees/*)", "bash(cd ~/dotfiles*)", "bash(cd ~/repos/*)", "bash(cd D:/dev/repos/*)", "bash(cd /d/dev/repos/*)",
+      "bash(cd .worktrees/* && git status*)", "bash(cd .worktrees/* && git log*)", "bash(cd .worktrees/* && git rev-parse*)",
+      "bash(cd ~/dotfiles* && git status*)", "bash(cd ~/dotfiles* && git log*)", "bash(cd ~/dotfiles* && git rev-parse*)",
+      "bash(cd ~/repos/* && git status*)", "bash(cd ~/repos/* && git log*)", "bash(cd ~/repos/* && git rev-parse*)",
+      "bash(cd D:/dev/repos/* && git status*)", "bash(cd D:/dev/repos/* && git log*)", "bash(cd D:/dev/repos/* && git rev-parse*)",
       "bash(codex-review branch)", "bash(codex-review plan-pi *)", "bash(integrate setup --show)",
       "bash(ls*)", "bash(rg *)", "bash(tinymemory search *)", "bash(tinymemory recall*)",
       "Agent", "get_subagent_result", "steer_subagent", "ask_user_question", "todo", "compact", "web_search", "get_search_content"
