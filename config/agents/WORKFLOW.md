@@ -17,7 +17,7 @@ flowchart LR
 | 2 | 要件と受け入れ条件の合意 | 不明点を質問し、要件と受け入れ条件を issue の本文に書く | メイン | opus・medium | **案を 3 行で書く**（設計のある作業だけ。飛ばせる）。質問に答え、合意する |
 | 3 | ブランチと worktree | `feature/<作業内容>` を `.worktrees/` の下に作る | メイン | opus・medium | — |
 | 4 | 計画 | 計画書を書く | サブエージェント（plan） | opus・high | — |
-| 5 | 計画のレビュー | `codex-review plan` を 1 回。「直す」を計画書に反映する | Codex | gpt-6.2-sol・xhigh | — |
+| 5 | 計画のレビュー | `codex-review plan`（pi は `plan-pi`）を 1 回。「直す」を計画書に反映する | Codex（pi は Claude の別セッション `claude -p`） | gpt-6.2-sol・xhigh（pi は opus・high） | — |
 | 6 | 実装 | 計画のタスクごとに TDD でコミットする | サブエージェント（impl） | sonnet・medium | — |
 | 7 | 検証 | 受け入れ条件を実際に動かして確かめる | 実装と別のサブエージェント（verify） | opus・high | — |
 | 8 | ブランチのレビュー | `codex-review branch` が PASS になるまで直す（2 往復まで） | Claude の別セッション（`claude -p`） | opus・high（再レビューは medium） | 2 往復で PASS しない・Claude の枠が切れたとき、進め方を決める |
@@ -49,7 +49,7 @@ flowchart LR
 | 要件が分からない | 質問して待つ | 答える |
 | 計画の役が迷う点を返した | 人に聞く | 答える |
 | ブランチのレビューが 2 往復で PASS しない | 統合せず `notify`。状態と次の手順を Linear にコメントする | 進め方を決める |
-| レビュー役の枠が切れた・ログインしていない | `notify` して待つ（別のモデルに替えない） | 枠が戻るのを待つか、ログインする |
+| レビュー役の枠が切れた・ログインしていない | `notify` して待つ（再試行せず、別のモデルに替えない） | 枠が戻るのを待つか、ログインする |
 | `integrate` の関門で止まり、自分では直せない | `notify` して待つ | 判断する。検査を弱めるなら `integrate --human-approved` |
 | pi の auto mode が操作を止めた | 止まった理由を伝え、ほかの作業を続ける（回り道はしない） | 必要なら「〜してよい」と発言する |
 | 設定を上書きしたい | — | `integrate setup --force`（端末から） |

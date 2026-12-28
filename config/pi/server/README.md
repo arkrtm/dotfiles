@@ -26,7 +26,7 @@ Discord ── bin/pi-discord ── pi（RPC） ── GPT（ChatGPT の枠）
    }
    ```
 5. `~/services` で `pi` を開き、`/login` で ChatGPT（openai-codex）に、`/mcp` で linear にログインする
-6. コードの変更を main に入れるなら、`claude` でもログインする（ブランチのレビューは Claude がする。`codex-review`）。計画のレビューも使うなら `codex login`
+6. コードの変更を main に入れるなら、`claude` でもログインする（計画とブランチのレビューは Claude がする。`codex-review plan-pi`・`branch`）
 7. `dotf run server`
 
 スクリプトからの通知は `pi-discord send <文>`（最初のチャンネルに投稿する。pi もモデルも要らない）。
