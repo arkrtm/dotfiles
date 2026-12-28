@@ -24,10 +24,12 @@ BeforeDiscovery {
     @{ Src = 'config/agents/skills/handoff'; Dst = '.claude/skills/handoff' }
     @{ Src = 'config/agents/skills/grill'; Dst = '.claude/skills/grill' }
     @{ Src = 'config/agents/skills/reflect'; Dst = '.claude/skills/reflect' }
+    @{ Src = 'config/agents/skills/shape'; Dst = '.claude/skills/shape' }
     @{ Src = 'config/agents/skills/issue'; Dst = '.agents/skills/issue' }
     @{ Src = 'config/agents/skills/wrap-up'; Dst = '.agents/skills/wrap-up' }
     @{ Src = 'config/agents/skills/grill'; Dst = '.agents/skills/grill' }
     @{ Src = 'config/agents/skills/reflect'; Dst = '.agents/skills/reflect' }
+    @{ Src = 'config/agents/skills/shape'; Dst = '.agents/skills/shape' }
     @{ Src = 'config/agents/AGENTS.md'; Dst = '.pi/agent/AGENTS.md' }
     @{ Src = 'config/pi/mcp.json'; Dst = '.pi/agent/mcp.json' }
     @{ Src = 'config/pi/subagents.json'; Dst = '.pi/agent/subagents.json' }
