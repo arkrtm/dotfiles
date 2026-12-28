@@ -2,5 +2,6 @@
   "disableDefaultAgents": true,
   "workflowsEnabled": false,
   "maxSubagentDepth": 1,
-  "fallbackSubagent": "none"
+  "fallbackSubagent": "none",
+  "toolDescriptionMode": "compact"
 }

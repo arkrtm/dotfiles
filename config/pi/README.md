@@ -25,6 +25,9 @@
 | 開発の流れ・簡潔さ・記憶 | superpowers・ponytail・`pi-tinymemory` |
 
 - auto mode に止められた操作を通すには、普通の発言で「〜してよい」と伝える（質問の選択肢への答えは許可に数えない）。判定なしで通すコマンドと、必ず聞くコマンドは `automode.json`
+- `automode.json` の `allow` は、読むだけのコマンドと決まったレビューの起動だけにする（判定は 1 回に数秒かかる）。`cd <場所> && git log` は `cd` にも規則が要るので、信頼する場所だけを書く。秘密のファイルは `allow` に合っても `guard.ts` が止める
+- 思考の深さは、メインが medium、計画・実装・検証の役が high（小さな課題では medium でも正しさは変わらず、約 4 割速かった）
+- 共通の指示で別の方法に置き換えた superpowers の skill と、使わない package の skill は読み込まない（`settings.json` の `packages`）
 - GPT は入力が 272k トークンを超えると単価が上がるので、窓が 500k のモデルは 240k で要約する（`settings.json` の `compaction`）
 - 検索の package には中国の提供元も入っている。`allowedProviders` を広げない
 
