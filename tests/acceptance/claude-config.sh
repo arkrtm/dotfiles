@@ -113,7 +113,7 @@ rule "グローバル指示: 開発の手順は superpowers の skill" "$C" '開
 rule "グローバル指示: 置き換える skill の表" "$C" '次の skill は、この指示の方法に置き換える'
 rule "グローバル指示: brainstorming は /issue の合意" "$C" '| brainstorming |' '`/issue` の要件と受け入れ条件の合意'
 rule "グローバル指示: using-git-worktrees は /issue の worktree" "$C" '| using-git-worktrees |' '`/issue` が作る worktree'
-rule "グローバル指示: 計画の実行はモデルの割り当て" "$C" '| subagent-driven-development・executing-plans |' '「モデルの割り当て」の表'
+rule "グローバル指示: 計画の実行はモデルの割り当て" "$C" '| subagent-driven-development・executing-plans |' '「モデルの割り当て」の表' 'タスクごとに実装と検証'
 rule "グローバル指示: requesting-code-review は codex-review" "$C" '| requesting-code-review |' '`codex-review`'
 rule "グローバル指示: finishing-a-development-branch は integrate" "$C" '| finishing-a-development-branch |' '`integrate`' '`/wrap-up`'
 rule "グローバル指示: 検証はテストを TDD で" "$C" '**検証**' 'superpowers の TDD'

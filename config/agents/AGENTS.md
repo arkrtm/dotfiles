@@ -19,7 +19,7 @@
 | -- | -- |
 | brainstorming | `/issue` の要件と受け入れ条件の合意 |
 | using-git-worktrees | `/issue` が作る worktree（「Git」の節） |
-| subagent-driven-development・executing-plans | 「モデルの割り当て」の表 |
+| subagent-driven-development・executing-plans | 「モデルの割り当て」の表（タスクごとに実装と検証） |
 | requesting-code-review | `codex-review`（「レビュー」の節） |
 | finishing-a-development-branch | `integrate`（「Git」の節）と `/wrap-up` |
 
@@ -45,7 +45,7 @@
 
 - 計画書ができたら `codex-review plan <計画書>`（pi は `codex-review plan-pi <計画書>`。Codex は使わない）を 1 回だけ実行し、「直す」の指摘を計画書に反映して実装に入る（指摘が返ったらやり直さない。自分で直せる原因（パスの誤りなど）で結果が出なければ結果に数えず、直して一度だけ再試行する）
 - 実装が終わったら、ブランチ全体を `codex-review branch` でレビューする（ベースの既定は `origin/<integrate setup の base>`）。最後の行が `VERDICT: PASS` になるまで「直す」の指摘を直して実行し直す。2 回目からは、codex-review が前回の「直す」が直ったかと、その後の修正の差分だけを見させる（rebase や取り込み（merge）だけで差分の中身が前回の PASS と同じなら、その結果を引き継ぐ。rebase と修正が重なれば前後の比較だけを見て、取り込み（merge）と修正が重なれば全体を見直す）。2 往復で PASS にならなければ、統合せず `notify "<理由>"` で知らせて人を待つ
-- `codex-review branch` か `codex-review plan-pi` が「レビューが止まりました」と知らせたら（Claude の枠が切れた・ログインしていない）、再試行せず、自分で代わったり別のモデルに替えたりせず、人を待つ（自分で直せる原因は上の再試行）
+- `codex-review branch` か `codex-review plan-pi` が「レビューが止まりました」と知らせたら（Claude の枠が切れた・ログインしていない）、再試行せず、自分で代わったり別のモデルに替えたりせず、人を待つ
 - 「参考」の指摘は直さず、作業中の issue の本文に書く（Backlog の issue に起こすかは `/wrap-up` で決める）
 
 ## モデルの割り当て
@@ -95,7 +95,7 @@ Claude Code と pi（Codex には適用しない）。pi の役とモデルは `
 
 ## スクリーンショット
 
-ユーザーが「スクショ」「スクリーンショット」「今撮った画像」などと言ったら、WSL では Windows のピクチャの `Screenshots`の最新ファイルを、ファイルを読むツールで見る。ユーザー名は固定せず glob で書く。次のコマンドが新しい順にパスを出す:
+ユーザーが「スクショ」「スクリーンショット」「今撮った画像」などと言ったら、WSL では Windows のピクチャの `Screenshots` の最新ファイルを、ファイルを読むツールで見る。ユーザー名は固定せず glob で書く。次のコマンドが新しい順にパスを出す:
 
 ```sh
 ls -t /mnt/c/Users/*/Pictures/Screenshots/*.png | head
