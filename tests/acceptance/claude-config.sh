@@ -227,7 +227,8 @@ rule "shape: 調べれば分かることと作り方は聞かない" "$SH" '読�
 for k in 困りごと 人 時 量 例外 後の変化 外の失敗 記録と今のデータ しないこと; do rule "shape: 聞く観点に「${k}」がある" "$SH" "| $k |"; done
 rule "shape: 合意してから、書かれていない決まりごとを 1 回だけ聞く" "$SH" '合意をもらう' '1 回だけ聞く'
 rule "shape: タスクの後は止まり、実装は頼まれてから" "$SH" 'ここで止まり' '実装は頼まれてから'
-rule "issue: 要件があいまいなら shape の観点で聞く" "$IS" 'shape skill'
+rule "issue: 要件があいまいなら shape の観点で聞き、合意の後は止まらず続ける" "$IS" 'あいまい' 'shape skill の 2 の観点' '止まり方は使わず' 'この手順を続ける'
+rule "shape: /issue の途中なら 2 だけを使い、戻って続ける" "$SH" '`/issue` の途中' '2 だけを使い' '止まらずに戻る'
 rule "grill: 人が呼んだときだけ" "$ROOT/config/agents/skills/grill/SKILL.md" 'disable-model-invocation: true'
 rule "handoff: description に統合の後の次の issue" "$HO" 'description:' '統合の後に次の issue を始める'
 rule "handoff: 次の issue は /issue から" "$HO" '次の issue の番号' '`/issue ARK-nn` から始める'
