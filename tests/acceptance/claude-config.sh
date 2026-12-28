@@ -74,10 +74,10 @@ check "SessionStart（clear）に agent-pane cleanup" [ "$(jq -r '.hooks.Session
 check "SessionEnd に agent-pane cleanup" sh -c "printf '%s\n' \"\$1\" | grep -qx '\$HOME/.local/bin/agent-pane cleanup'" _ "$(hk SessionEnd)"
 
 # ---- skill は issue・wrap-up・handoff。dotfiles.tomlにある。グローバルの gitignore も
-check "config/agents/skills は grill・handoff・issue・reflect・wrap-up だけ" [ "$(ls "$ROOT/config/agents/skills" | tr '\n' ' ')" = "grill handoff issue reflect wrap-up " ]
+check "config/agents/skills は grill・handoff・issue・reflect・shape・wrap-up だけ" [ "$(ls "$ROOT/config/agents/skills" | tr '\n' ' ')" = "grill handoff issue reflect shape wrap-up " ]
 links="$(sh "$ROOT/tests/links.sh")"
 check "dotfiles.tomlを読めた" [ -n "$links" ]
-for s in issue wrap-up; do
+for s in issue shape wrap-up; do
   for d in .claude/skills .agents/skills; do
     check "dotfiles.tomlに skill の ${s}（${d}）がある" sh -c "printf '%s\n' \"\$1\" | grep -q '^config/agents/skills/$s  *$d/$s\$'" _ "$links"
   done
@@ -221,6 +221,13 @@ absent "wrap-up は git branch -d を使わない（base と元のブランチ�
 rule "issue: 設計の前にユーザーの案を聞く（飛ばせる）" "$IS" 'ユーザーの案を 3 行' '「飛ばす」'
 absent "reflect: エージェントが自分で使える" "$ROOT/config/agents/skills/reflect/SKILL.md" 'disable-model-invocation'
 rule "wrap-up: 先に reflect" "$WU" 'reflect skill'
+SH="$ROOT/config/agents/skills/shape/SKILL.md"
+absent "shape: エージェントが自分で使える" "$SH" 'disable-model-invocation'
+rule "shape: 調べれば分かることと作り方は聞かない" "$SH" '読めば分かること' '作り方の選択' 'は聞かず' '自分で決める'
+for k in 困りごと 人 時 量 例外 後の変化 外の失敗 記録と今のデータ しないこと; do rule "shape: 聞く観点に「${k}」がある" "$SH" "| $k |"; done
+rule "shape: 合意してから、書かれていない決まりごとを 1 回だけ聞く" "$SH" '合意をもらう' '1 回だけ聞く'
+rule "shape: タスクの後は止まり、実装は頼まれてから" "$SH" 'ここで止まり' '実装は頼まれてから'
+rule "issue: 要件があいまいなら shape の観点で聞く" "$IS" 'shape skill'
 rule "grill: 人が呼んだときだけ" "$ROOT/config/agents/skills/grill/SKILL.md" 'disable-model-invocation: true'
 rule "handoff: description に統合の後の次の issue" "$HO" 'description:' '統合の後に次の issue を始める'
 rule "handoff: 次の issue は /issue から" "$HO" '次の issue の番号' '`/issue ARK-nn` から始める'

@@ -71,10 +71,12 @@ $Links = @(
   @{ Src = 'config/agents/skills/handoff'; Dst = "$H\.claude\skills\handoff"; Dir = $true }
   @{ Src = 'config/agents/skills/grill'; Dst = "$H\.claude\skills\grill"; Dir = $true }
   @{ Src = 'config/agents/skills/reflect'; Dst = "$H\.claude\skills\reflect"; Dir = $true }
+  @{ Src = 'config/agents/skills/shape'; Dst = "$H\.claude\skills\shape"; Dir = $true }
   @{ Src = 'config/agents/skills/issue'; Dst = "$H\.agents\skills\issue"; Dir = $true }
   @{ Src = 'config/agents/skills/wrap-up'; Dst = "$H\.agents\skills\wrap-up"; Dir = $true }
   @{ Src = 'config/agents/skills/grill'; Dst = "$H\.agents\skills\grill"; Dir = $true }
   @{ Src = 'config/agents/skills/reflect'; Dst = "$H\.agents\skills\reflect"; Dir = $true }
+  @{ Src = 'config/agents/skills/shape'; Dst = "$H\.agents\skills\shape"; Dir = $true }
   # pi（dotfiles.toml と同じ。herdr が extensions に自分のファイルを書くので、ディレクトリごとリンクしない）
   @{ Src = 'config/agents/AGENTS.md'; Dst = "$H\.pi\agent\AGENTS.md" }
   @{ Src = 'config/pi/mcp.json'; Dst = "$H\.pi\agent\mcp.json" }
