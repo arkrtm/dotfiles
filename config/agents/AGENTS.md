@@ -13,7 +13,7 @@
 - **途中で止まらない**: 失敗はエラーを読み、本番と同じ条件の最小の再現で原因を確かめてから直し、合意した範囲は最後まで進める。人に返すのは要件の判断・権限やログイン・検査を弱めること・指示が人を待つと決めた場面だけ。操作はコマンドまで示し、止まらない作業は続ける
 - **同じ失敗を繰り返さない**: 訂正・レビューの FAIL・同じ失敗の 2 回目があれば、その場で reflect skill を使い、残りの作業から守る。文章の注意より、型・lint・テストで機械的に防ぐ
 
-**小さな変更**（要件が明確で 3 ファイル・50 行ほどまで。`bin/`・フック・権限・データの形・公開 API は変えない）は、issue・計画とそのレビュー・サブエージェント・`/wrap-up` を省き、メインが worktree で TDD、テスト、`codex-review branch`、`integrate`、worktree の片づけまで進める。超えたら通常の手順に戻る。
+**小さな変更**（issue が無く、要件が明確で、3 ファイル・50 行ほどまで。`bin/`・フック・権限・データの形・公開 API は変えない）は、issue・計画とそのレビュー・サブエージェント・統合前の `/wrap-up` を省き、メインが worktree を作って TDD し、「Git」の節の順番（`codex-review branch`・`integrate` を含む）で統合する。その後は wrap-up skill の 5 の 1 と 4 だけを行う（PR は CI が通るまで直し、マージまで worktree を残す）。PR の url とレビューの「参考」は最後の報告に書く。超えたら通常の手順に戻る。
 
 通常の開発の手順は superpowers の skill に従う。ただし次の skill は、この指示の方法に置き換える:
 
@@ -27,7 +27,7 @@
 
 そのまま使う: writing-plans（置き場は「Linear」の節）・test-driven-development・systematic-debugging・verification-before-completion・receiving-code-review・dispatching-parallel-agents・writing-skills・using-superpowers・diagnosing-superpowers。Linear の記録の手順は `/issue`・`/wrap-up`。
 
-この指示は Claude Code・pi・Codex の共通（dotfiles の `config/agents/AGENTS.md`）。以下は Claude Code の書き方で記す。pi と Codex での読み替え:
+この指示は Claude Code・pi・Codex の共通で、Claude Code の書き方で記す。読み替え:
 
 - skill の呼び出し: CC は `/issue`、pi は `/skill:issue`、Codex は `$issue`
 - 選択肢での質問: CC は AskUserQuestion、pi は ask_user_question、Codex は選択肢に番号を付けて尋ねる
@@ -93,16 +93,16 @@ Claude Code と pi（Codex には適用しない）。pi の役とモデルは `
 - コメントは節目だけ: 要件・計画の合意、方針変更、詰まった点、途中で止めるとき（状態と次の手順。tinymemory は端末ごとなので、別の端末で続けるにはここが要る）、完了（統合の前に、作業ブランチの上で `/wrap-up`。コメントはコミットと、検証のコマンドと結果だけ。決定と参考は本文に書く。「Git」の節の方法で統合するより先。統合の後にもう一度 `/wrap-up` で片づける）
 - 子 issue は、セッションやブランチをまたぐ作業に分けるときだけ作る。1 つのブランチで終わる内訳は、本文のチェックリストに書く
 - 将来やる / 見送ったことも issue に残す（Backlog）
-- Linear が使えない環境では、issue の代わりに `.superpowers/tasks/<短い名前>.md`に、同じ見出し（要件・受け入れ条件・設計・計画・経過）で書く
+- Linear が使えない環境では、issue の代わりに `.superpowers/tasks/<短い名前>.md` に、同じ見出し（要件・受け入れ条件・設計・計画・経過）で書く
 
 ## スクリーンショット
 
-ユーザーが「スクショ」「スクリーンショット」「今撮った画像」などと言ったら、WSL では Windows のピクチャの `Screenshots` の最新ファイルを、ファイルを読むツールで見る。ユーザー名は固定せず glob で書く。次のコマンドが新しい順にパスを出す:
+ユーザーが「スクショ」「スクリーンショット」「今撮った画像」などと言ったら、WSL では Windows のピクチャの `Screenshots` の最新ファイルを、ファイルを読むツールで見る。次のコマンドが新しい順にパスを出す:
 
 ```sh
 ls -t /mnt/c/Users/*/Pictures/Screenshots/*.png | head
 ```
 
-- ファイル名は `スクリーンショット YYYY-MM-DD HHMMSS.png`（保存時刻。パスは引用する）。「さっきの 2 枚」なら新しい順に 2 枚。時刻の指定があればファイル名で探す
+- ファイル名は `スクリーンショット YYYY-MM-DD HHMMSS.png`（保存時刻。パスは引用する）
 - ネイティブの Windows では `~/Pictures/Screenshots/*.png`
-- WSL 以外の端末（ネイティブの Windows を除く）にはスクショを見る手段が無い。そう伝える
+- Windows・WSL 以外の端末にはスクショを見る手段が無い。そう伝える
