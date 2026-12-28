@@ -1,5 +1,5 @@
 /**
- * footer: 画面の下の 2 行。何の数字かをアイコンと短い英語で書き、いつもどおりのことは出さない。
+ * footer: 入力欄の頭の ❯ と、画面の下の 2 行。何の数字かをアイコンと短い英語で書き、いつもどおりのことは出さない。
  *
  * 1 行目: モデルと thinking │ 場所 │ ブランチと、まだコミットしていない行数 │ セッションの名前
  * 2 行目: 使った割合。文脈（100% で pi が要約する）│ ChatGPT の枠の 5 時間・週と、枠が戻る時刻。右端に、ほかの拡張の状態
@@ -11,8 +11,8 @@ import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, sep as slash } from "node:path";
-import { type ExtensionAPI, type ExtensionContext, getAgentDir, type Theme } from "@earendil-works/pi-coding-agent";
-import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
+import { CustomEditor, type ExtensionAPI, type ExtensionContext, getAgentDir, type Theme } from "@earendil-works/pi-coding-agent";
+import { type EditorComponent, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 
 const USAGE = "https://chatgpt.com/backend-api/wham/usage";
 const ICON = { model: "\uec81", dir: "\uf07b", branch: "\ue0a0", ctx: "\uf1c0", h5: "\uf017", d7: "\uf073", reset: "\uf021" }; // Nerd Fonts 3.5.0 以降
@@ -27,6 +27,19 @@ function brief(raw: string, theme: Theme): string {
 	const pony = /ponytail: \S+ (\w+)$/.exec(text);
 	if (pony) return pony[1] === "FULL" ? "" : theme.fg("muted", `🐴 ${pony[1].toLowerCase()}`);
 	return line;
+}
+
+/** 入力欄の 1 行目の頭に ❯ を描く。余白に描くだけなので、入力した文には入らない */
+function prompt<T extends EditorComponent>(editor: T): T {
+	const { render, setPaddingX } = editor;
+	if (!setPaddingX) return editor;
+	editor.setPaddingX = () => setPaddingX.call(editor, 2); // pi は作った後に設定の余白（既定 0）を入れ直すので、ここで決める
+	editor.render = (width) => {
+		const out = render.call(editor, width);
+		if (out[1]?.startsWith("  ") && width >= 5) out[1] = `❯ ${out[1].slice(2)}`; // これより狭いと pi が余白を削る
+		return out;
+	};
+	return editor;
 }
 
 export default function footer(pi: ExtensionAPI) {
@@ -70,6 +83,8 @@ export default function footer(pi: ExtensionAPI) {
 		let compaction: { reserveTokens?: number; modelOverrides?: Record<string, { reserveTokens?: number }> } = {};
 		try { compaction = JSON.parse(readFileSync(join(getAgentDir(), "settings.json"), "utf8")).compaction ?? {}; } catch {}
 
+		const editor = ctx.ui.getEditorComponent(); // 先に入った拡張の入力欄は、置き換えずに包む
+		ctx.ui.setEditorComponent((...a) => prompt(editor?.(...a) ?? new CustomEditor(...a, { embedWorkingStatus: true })));
 		ctx.ui.setFooter((tui, theme, data) => {
 			draw = () => tui.requestRender();
 			const off = data.onBranchChange(() => { git(ctx); draw(); });

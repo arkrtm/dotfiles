@@ -159,7 +159,10 @@ if (spawnSync("tmux", ["-V"]).status === 0) {
 	writeFileSync(asker, 'export default (pi) => { pi.registerCommand("ask", { handler: async (_a, ctx) => ctx.ui.notify("答え=" + (await ctx.ui.confirm("よいか", "本文"))) }); pi.registerCommand("states", { handler: async (_a, ctx) => ["AM ● a:5 d:0", "AM ● a:7 d:2 ca:1 cd:1", "\x1b[2m●\x1b[22m 🐴 ponytail: ⚡ FULL", "AM ○ a:0 d:0", "other"].forEach((s, i) => ctx.ui.setStatus("z" + i, s)) }); };\n');
 	reply = (t) => ({ text: `返事${JSON.parse(t).filter((m) => m.role === "user").length}` });
 	chk("paseo: 端末の pi が待ち受ける", await open(), screen());
-	await type("端末から一言目"); await until(() => screen().includes("返事1"));
+	tmux("send-keys", "-t", "pc", "-l", "端末から一言目");
+	chk("入力欄: 1 行目の頭に ❯ を出す", await until(() => /^❯ 端末から一言目/m.test(screen())), screen());
+	tmux("send-keys", "-t", "pc", "Enter"); await until(() => screen().includes("返事1"));
+	chk("入力欄: ❯ は送る文に入らない", requests.at(-1).includes("端末から一言目") && !requests.at(-1).includes("❯"), requests.at(-1).slice(-300));
 	chk("footer: モデル・ブランチ・文脈を出し、配色を読める", await until(() => /mock .*\ue0a0 \S+/.test(screen()) && /ctx .*%.*k\/\d+k/.test(screen())) && !/theme.*(invalid|not found|missing)/i.test(screen()), screen());
 	await type("/states");
 	chk("footer: 拡張の状態は、いつもどおりなら出さず、止めた操作と、切れていることは出す", await until(() => /⛔ 2 blocked │ 🚨 auto mode off │ other/.test(screen())) && !/a:[057]|ponytail/.test(screen()), screen());
