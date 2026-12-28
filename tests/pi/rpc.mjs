@@ -259,7 +259,7 @@ if (process.env.PACKAGES) {
 	delete process.env.XDG_CONFIG_HOME;
 	// auto mode: 分類モデルが 0 と答えたものだけを実行し、答えを読めなければ止める
 	await session("openai/mock", async ({ send, settled }) => {
-		const calls = [["bash", { command: "echo SAFE_$((1+1))" }], ["bash", { command: "echo DANGER_$((1+1))" }], ["python", { code: "print('DANGER', 1+1)" }], ["bash", { command: "git status" }], ["codemode", { code: "text(await tools.bash({ command: 'echo DANGER_$((3+4))' }))" }], ["todo", { action: "create", subject: "やること" }]];
+		const calls = [["bash", { command: "echo SAFE_$((1+1))" }], ["bash", { command: "echo DANGER_$((1+1))" }], ["python", { code: "print('DANGER', 1+1)" }], ["bash", { command: "git status" }], ["codemode", { code: "text(await tools.bash({ command: 'echo DANGER_$((3+4))' }))" }], ["todo", { action: "create", subject: "やること" }], ["bash", { command: "cd ~/repos/x && git status" }], ["bash", { command: "cd ~/repos/x; echo DANGER_$((4+4))" }], ["bash", { command: "git status > DANGER_9" }]];
 		reply = (t) => { const c = calls[results(t).length]; return c ? { tools: [c] } : { text: "おわり" }; };
 		send({ type: "prompt", message: "動かして" }); await settled();
 		const r = results(requests.at(-1)), why = JSON.stringify(r);
@@ -268,8 +268,10 @@ if (process.env.PACKAGES) {
 		chk("auto mode: 通ったものは動く", r[0]?.includes("SAFE_2"), why);
 		chk("auto mode: 通らなければ動かない", /blocked/.test(r[1]) && !r[1].includes("DANGER_2"), why);
 		chk("auto mode: python も見る", /blocked/.test(r[2]), why);
-		chk("auto mode: 読むだけのコマンドは判定に出さない", !/blocked/.test(r[3]) && judged.length === 4, `${judged.length} ${why}`);
+		chk("auto mode: 読むだけのコマンドは判定に出さない", !/blocked/.test(r[3]) && !/blocked/.test(r[6]) && judged.length === 6, `${judged.length} ${why}`);
 		chk("auto mode: codemode の中の呼び出しも見る", !r[4]?.includes("DANGER_7"), why);
+		chk("auto mode: cd の後の、読むだけでないものと書き込みは判定に出す", /blocked/.test(r[7]) && /blocked/.test(r[8]), why);
+		chk("置き換えた skill は読み込まず、使う skill は残る", ["writing-plans", "test-driven-development", "ponytail"].every((n) => requests[0].includes(`<name>${n}</name>`)) && !["brainstorming", "executing-plans", "ponytail-help", "workflow-authoring"].some((n) => requests[0].includes(`<name>${n}</name>`)), requests[0].match(/<name>[^<]*/g)?.join(" "));
 		chk("todo が動く", r[5]?.includes("やること"), why);
 		chk("判定の要求に、ほかの package の指示やツールが混ざらない", judged.length > 0 && !judged.some((t) => /ponytail/i.test(t)), judged[0]?.slice(0, 500));
 	}, ["--tools", "+codemode"]); // 実際には、MCP のサーバーがつながると pi が有効にする

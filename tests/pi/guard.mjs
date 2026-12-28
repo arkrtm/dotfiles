@@ -30,6 +30,12 @@ for (const [p, secret] of [
 for (const [c, secret] of [
 	["cat .env", true], ["cat < .env", true], ["cp $HOME/.ssh/id /tmp/x", true], ["cat link", true], ["cat .env.example", false], ["jq .key x.json", false], ["ls", false],
 ]) eq(`コマンドの秘密=${secret}: ${c}`, Boolean(g.secretInCommand(c, w)), secret);
+// cd・-C の行き先と、glob・{} の展開の後も見る
+for (const [c, secret] of [
+	["cd w && cat .env", true], ["cd ~/w; head -5 .env", true], ["cd ~ && cd w && rg . .env", true], ["(cd 'w' && cat a.pem)", true], ["git -C w diff --no-index ok.txt .env", true],
+	["cat w/.env*", true], ["cat w/*.pem", true], ["cat ~/.ssh/i*", true], ["cat ~/.ss?/id", true], ["cat w/.e[n]v", true], ["cat w/{ok.txt,.env}", true], ["cd w && cat .env{,.example}", true],
+	["cd w && cat ok.txt .env.example", false], ["cat w/ok*", false], ["cat w/*.txt", false], ["ls none/*", false], ["cd none && cat .env", false], ["rg 'a[' w/ok.txt", false],
+]) eq(`移動と展開の後の秘密=${secret}: ${c}`, Boolean(g.secretInCommand(c, h)), secret);
 if (process.platform === "win32") {
 	const back = (p) => p.replaceAll("/", "\\"), msys = (p) => p.replaceAll("\\", "/").replace(/^([A-Z]):/i, (_, d) => `/${d.toLowerCase()}`);
 	for (const p of [back(`${h}/.ssh/id`), msys(`${h}/.ssh/id`), `${h}/.SSH/ID`, "~\\.ssh\\id", ".ENV", "$USERPROFILE/.ssh/id", "~/AppData/Roaming/GitHub CLI/hosts.yml"]) eq(`Windows の秘密: ${p}`, g.isSecret(g.toPath(p, w)), true);
