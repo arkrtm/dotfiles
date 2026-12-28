@@ -14,7 +14,7 @@ flowchart LR
 | -- | -- | -- | -- | -- | -- |
 | 0 | 準備（リポジトリごとに一度） | `integrate setup` で種類・最上位のブランチ・テストのコマンドを決める | メイン | opus・medium | 推測された設定を確かめる |
 | 1 | issue の作成と着手 | issue を作る。`/issue ARK-nn` で始め、In Progress にする | メイン | opus・medium | 作業を頼む |
-| 2 | 要件と受け入れ条件の合意 | 不明点を質問し、要件と受け入れ条件を issue の本文に書く。依頼があいまいなら `shape` で、人・時・量・例外などの抜けを聞き、確かめられるタスクに分ける | メイン | opus・medium | **案を 3 行で書く**（設計のある作業だけ。飛ばせる）。質問に答え、合意する |
+| 2 | 要件と受け入れ条件の合意 | 不明点を質問し、要件と受け入れ条件を issue の本文に書く。依頼があいまいなら `shape` の観点で、人・時・量・例外などの抜けを聞く（issue の前に `shape` だけを使うと、タスクに分けて止まる） | メイン | opus・medium | **案を 3 行で書く**（設計のある作業だけ。飛ばせる）。質問に答え、合意する |
 | 3 | ブランチと worktree | `feature/<作業内容>` を `.worktrees/` の下に作る | メイン | opus・medium | — |
 | 4 | 計画 | 計画書を書く | サブエージェント（plan） | opus・high | — |
 | 5 | 計画のレビュー | `codex-review plan`（pi は `plan-pi`）を 1 回。「直す」を計画書に反映する | Codex（pi は Claude の別セッション `claude -p`） | gpt-6.2-sol・xhigh（pi は opus・high） | — |
