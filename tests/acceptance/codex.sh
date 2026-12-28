@@ -58,7 +58,7 @@ exec </dev/null # 偽の codex が呼んだ側の端末を待たないように�
 for args in "" foo plan "plan missing.md" plan-pi "plan-pi missing.md" branch; do
   # shellcheck disable=SC2086 # 語に分けて渡す
   sh "$CR" $args 2>"$T/err" >/dev/null; rc=$?
-  [ "$rc" = 2 ] && grep -q usage "$T/err" && [ ! -e "$T/args" ] && [ ! -e "$T/codex-called" ] && ok "codex-review ${args:-（引数なし）} は 2 で使い方を出す" || ng "codex-review ${args:-（引数なし）}: rc=$rc err=$(cat "$T/err")"
+  [ "$rc" = 2 ] && grep '^usage:' "$T/err" | grep -qF 'plan-pi <file>' && [ ! -e "$T/args" ] && [ ! -e "$T/codex-called" ] && ok "codex-review ${args:-（引数なし）} は 2 で使い方を出す" || ng "codex-review ${args:-（引数なし）}: rc=$rc err=$(cat "$T/err")"
 done
 
 has() { grep -qx -- "$1" "$T/args"; }

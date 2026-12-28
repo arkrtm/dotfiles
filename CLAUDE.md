@@ -5,7 +5,7 @@
 - 開発の手順はプラグイン superpowers の skill に任せ、ここには置かない
 - 指示・skill・`bin/integrate`・`bin/codex-review`・`bin/handoff` の流れ・担当・モデル・止まるときを変えたら、同じブランチで `config/agents/WORKFLOW.md` も合わせる
 - 文書は短く保つ。設定や `--help` を見れば分かることは書かず、手順・理由・罠だけを書く。設定の理由は、その設定のコメントに
-- コミットの前に `scripts/check`（`sh tests/static.sh`・`sh tests/install.sh`・`sh tests/acceptance.sh`）を通す。変えたものによって追加する:
+- 非 Windows ではコミットの前に `scripts/check`（`sh tests/static.sh`・`sh tests/install.sh`・`sh tests/acceptance.sh`）を通す。Windows では `scripts/check` が通らないため、代わりに `pwsh -NoProfile -File windows/tests/run.ps1` を実行し、Linux の検査は PR の CI で確かめる。変えたものによって追加する:
 
 | 変えたもの | 追加の検査 |
 | -- | -- |
