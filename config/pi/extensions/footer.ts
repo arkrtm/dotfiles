@@ -33,7 +33,7 @@ function brief(raw: string, theme: Theme): string {
 function prompt<T extends EditorComponent>(editor: T): T {
 	const { render, setPaddingX } = editor;
 	if (!setPaddingX) return editor;
-	editor.setPaddingX = () => setPaddingX.call(editor, 2); // pi は作った後に設定の余白（既定 0）を入れ直すので、ここで決める
+	editor.setPaddingX = (n) => setPaddingX.call(editor, Math.max(2, n)); // pi は作った後に設定の余白（既定 0）を入れ直す
 	editor.render = (width) => {
 		const out = render.call(editor, width);
 		if (out[1]?.startsWith("  ") && width >= 5) out[1] = `❯ ${out[1].slice(2)}`; // これより狭いと pi が余白を削る
