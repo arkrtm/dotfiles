@@ -9,7 +9,7 @@
  * 抑止であって隔離ではない（pi は起動した人の権限で動く）。Bash は、コマンドの位置の語と、実在するパスの語だけを見る。
  */
 import { spawnSync, type SpawnSyncOptionsWithStringEncoding } from "node:child_process";
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync, readdirSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -81,15 +81,35 @@ export function isProtected(path: string): boolean {
 	return (inHome(path) ?? "").startsWith(".config/integrate/") || /\/(\.git|[^/]+\.git)\/codex-review\//.test(same(path));
 }
 
-/** コマンドの語のうち、実在する秘密のファイルを指すもの */
-export function secretInCommand(command: string, cwd: string): string | undefined {
-	return command.split(/[\s'"`;&|()<>=]+/).find((w) => {
-		if (!w || w.startsWith("-")) return false;
-		const p = toPath(w, cwd);
-		return isSecret(p) && existsSync(p);
-	});
+/** シェルの {a,b} を開く */
+function braces(word: string): string[] {
+	const m = /^(.*?)\{([^{}]*,[^{}]*)\}(.*)$/.exec(word);
+	return m ? m[2].split(",").flatMap((x) => braces(m[1] + x + m[3])) : [word];
 }
 
+/** シェルの glob が当たるパス。glob が無ければ、そのまま返す */
+function glob(path: string): string[] {
+	const at = path.split("/"), i = at.findIndex((x) => /[*?[]/.test(x));
+	if (i < 0) return [path];
+	const dir = at.slice(0, i).join("/") || "/";
+	try {
+		const re = new RegExp(`^${at[i].replace(/[.+^${}()|\\]/g, "\\$&").replace(/\[!/g, "[^").replace(/\*/g, ".*").replace(/\?/g, ".")}$`, WIN ? "i" : "");
+		return readdirSync(`${dir}/`).filter((n) => re.test(n) && (n[0] !== "." || at[i][0] !== "*")).flatMap((n) => glob([...at.slice(0, i), n, ...at.slice(i + 1)].join("/")));
+	} catch {
+		return []; // 読めない場所と、glob として正しくない語
+	}
+}
+
+/** コマンドの語のうち、実在する秘密のファイルを指すもの。cd・-C の行き先からも探す */
+export function secretInCommand(command: string, cwd: string): string | undefined {
+	const words = command.split(/[\s'"`;&|()<>=]+/), bases = [cwd];
+	return words.find((w, i) => {
+		if (!w || w.startsWith("-")) return false;
+		const paths = braces(w).flatMap((x) => bases.flatMap((b) => glob(toPath(x, b)))).map((p) => toPath(p, cwd));
+		if (/^(cd|pushd|-C)$/.test(words[i - 1] ?? "")) bases.push(...paths);
+		return paths.some((p) => isSecret(p) && existsSync(p));
+	});
+}
 let bash: string | undefined;
 /** Git for Windows の bash.exe。pi が使うものと同じく、git.exe の場所から探す（PATH の bash は WSL のことがある） */
 export function gitBash(): string {
