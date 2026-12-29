@@ -64,9 +64,9 @@ for (const [name, input, expected] of cases) eq(name, g.redactSecrets(input), ex
 eq('stdout 全体', g.redactSecrets(raw), masked);
 eq('二重処理', g.redactSecrets(masked), masked);
 eq('日本語と複数', g.redactSecrets(`前${sample}、${sample}後`), '前[REDACTED]、[REDACTED]後');
-const big = 'a'.repeat(400000) + '://u:p/'.repeat(30000) + (begin + '\n').repeat(13000);
+const big = 'a'.repeat(640000) + (begin + '\n').repeat(13000);
 const start = performance.now(), out = g.redactSecrets(big + sample), elapsed = performance.now() - start;
-eq('未閉じ BEGIN と長い scheme', out === big + '[REDACTED]', true);
+eq('未閉じ BEGIN と長い文字列', out === big + '[REDACTED]', true);
 eq(`約100万文字 ${elapsed.toFixed(1)}ms`, elapsed <= 1000, true);
 console.log(`redact performance: ${elapsed.toFixed(1)}ms`);
 process.exit(fail);

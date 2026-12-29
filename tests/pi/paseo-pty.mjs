@@ -1,12 +1,15 @@
 // 端末の pi と Paseo（bin/pi-paseo）のつなぎを、擬似端末で確かめる。tmux の無い Windows 用（ほかは rpc.mjs の方が細かく見る。Linux でも動く）
-// 引数: 拡張を置いた HOME の作業ディレクトリ、pi-paseo の場所、node-pty を入れたディレクトリ
+// 引数: 作業ディレクトリ、pi-paseo の場所、node-pty を入れたディレクトリ、一時 HOME
 import { spawn } from "node:child_process";
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
-import { join } from "node:path";
+import { homedir } from "node:os";
+import { join, resolve, sep } from "node:path";
 
-const [cwd, bridge, modules] = process.argv.slice(2), home = process.env.HOME, agent = join(home, ".pi/agent"), win = process.platform === "win32";
+const [cwd, bridge, modules, expectedHome] = process.argv.slice(2), home = process.env.HOME;
+if (!cwd || !expectedHome || !home || resolve(homedir()) !== resolve(expectedHome) || resolve(home) !== resolve(expectedHome) || !realpathSync(cwd).startsWith(realpathSync(expectedHome) + sep)) throw new Error("一時 HOME が一致しません");
+const agent = join(home, ".pi/agent"), win = process.platform === "win32";
 const pty = createRequire(join(modules, "x.js"))("node-pty");
 let fail = 0;
 const chk = (name, ok, more = "") => { if (!ok) { fail = 1; console.log(`FAIL ${name} ${more}`); } else if (process.env.V) console.log(`ok   ${name}`); };

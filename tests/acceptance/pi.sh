@@ -61,6 +61,22 @@ if node -e 'process.exit(process.features.typescript ? 0 : 1)' 2>/dev/null; then
   mkdir "$T/real" "$T/probe"; ln -s real "$T/g" # HOME がリンクでも守る
   o="$(athome "$T/probe" env NODE_NO_WARNINGS=1 node "$ROOT/tests/pi/guard.mjs" "$P/extensions/guard.ts" 2>&1)" && rc=0 || rc=$?
   chk "一時 HOME の指定がない guard は書き込まず拒否" sh -c '[ "$1" != 0 ] && printf "%s" "$2" | grep -q "一時 HOME が一致しません" && [ -z "$(ls -A "$3")" ]' sh "$rc" "$o" "$T/probe"
+  mkdir -p "$T/probe/.pi/agent" "$T/probe/repo" "$T/other"
+  for script in rpc paseo-pty; do
+    for supplied in missing mismatch cwd; do
+      case "$supplied" in
+        missing) set -- "$T/probe/repo" "$ROOT/bin/pi-paseo" "$T/probe" ;;
+        mismatch) set -- "$T/probe/repo" "$ROOT/bin/pi-paseo" "$T/probe" "$T/other" ;;
+        cwd) set -- "$T/other" "$ROOT/bin/pi-paseo" "$T/probe" "$T/probe" ;;
+      esac
+      if [ "$script" = rpc ]; then
+        case "$supplied" in missing) set -- "$T/probe/repo" ;; mismatch) set -- "$T/probe/repo" "$T/other" ;; cwd) set -- "$T/other" "$T/probe" ;; esac
+      fi
+      o="$(athome "$T/probe" env NODE_NO_WARNINGS=1 timeout 5 node "$ROOT/tests/pi/$script.mjs" "$@" 2>&1)" && rc=0 || rc=$?
+      chk "$script: $supplied HOME は副作用前に拒否" sh -c '[ "$1" != 0 ] && printf "%s" "$2" | grep -q "一時 HOME が一致しません" && [ -z "$(ls -A "$3/.pi/agent")" ] && [ -z "$(ls -A "$3/repo")" ] && [ -z "$(ls -A "$4")" ]' sh "$rc" "$o" "$T/probe" "$T/other"
+      rm -f "$T/probe/.pi/agent/models.json"
+    done
+  done
   o="$(athome "$T/g" env NODE_NO_WARNINGS=1 node "$ROOT/tests/pi/guard.mjs" "$P/extensions/guard.ts" "$T/g" 2>&1)" && ok "guard の判定" || ng "guard の判定: $o"
   [ -z "${V:-}" ] || printf '%s\n' "$o"
   o="$(NODE_NO_WARNINGS=1 node "$ROOT/tests/pi/status.mjs" "$P/extensions/status.ts" 2>&1)" && ok "通知の判定" || ng "通知の判定: $o"
@@ -106,12 +122,12 @@ echo "Saved 20260101-000000-abcd (session, project: x) → /x"
 SH
   fake "$H/bin/tinymemory"
   (cd "$H/repo" && git init -q && git remote add origin https://example.invalid/x.git && echo SECRET_VALUE > .env)
-  o="$(cd "$H/repo" && athome "$H" env PATH="$H/bin:$PATH" GIT_CONFIG_GLOBAL=/dev/null TMUX_PANE='' NODE_NO_WARNINGS=1 node "$ROOT/tests/pi/rpc.mjs" "$H/repo" 2>&1)" \
+  o="$(cd "$H/repo" && athome "$H" env PATH="$H/bin:$PATH" GIT_CONFIG_GLOBAL=/dev/null TMUX_PANE='' NODE_NO_WARNINGS=1 node "$ROOT/tests/pi/rpc.mjs" "$H/repo" "$H" 2>&1)" \
     && ok "pi を動かした振る舞い" || ng "pi を動かした振る舞い: $o"
   if [ -n "${V:-}" ]; then printf '%s\n' "$o"; else printf '%s\n' "$o" | grep '^省いた'; fi
   if [ -n "${NODE_PTY:-}" ]; then
     # パイプでは受け取らない（残った子が握っていると、いつまでも終わらない）
-    if (cd "$H/repo" && athome "$H" env V=1 PATH="$H/bin:$PATH" timeout 200 node "$ROOT/tests/pi/paseo-pty.mjs" "$H/repo" "$ROOT/bin/pi-paseo" "$NODE_PTY" > "$T/pty.log" 2>&1); then ok "端末の pi と Paseo のつなぎ"
+    if (cd "$H/repo" && athome "$H" env V=1 PATH="$H/bin:$PATH" timeout 200 node "$ROOT/tests/pi/paseo-pty.mjs" "$H/repo" "$ROOT/bin/pi-paseo" "$NODE_PTY" "$H" > "$T/pty.log" 2>&1); then ok "端末の pi と Paseo のつなぎ"
     else ng "端末の pi と Paseo のつなぎ: $(cat "$T/pty.log")"; fi
   fi
 else skip "pi を動かす検査（pi か node が無い）"

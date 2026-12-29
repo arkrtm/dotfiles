@@ -11,12 +11,11 @@
 import { spawnSync, type SpawnSyncOptionsWithStringEncoding } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { isIP } from "node:net";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
-// Fixed issuer formats, complete private PEM blocks and URL passwords only; encoded,
+// Fixed issuer formats and complete private PEM blocks only; URL passwords and encoded,
 // split, truncated and unlisted secrets or values identified only by field name are excluded.
 export function redactSecrets(text: string): string {
 	const mark = "[REDACTED]";
@@ -32,42 +31,6 @@ export function redactSecrets(text: string): string {
 			}
 			pending = undefined;
 		}
-	}
-	text = result + text.slice(last);
-	// Find each :// once instead of retrying a potentially huge scheme at every character.
-	last = 0; result = "";
-	let search = 0, at: number;
-	while ((at = text.indexOf("://", search)) !== -1) {
-		let start = at;
-		while (start > search && /[A-Za-z0-9+.-]/.test(text[start - 1])) start--;
-		const scheme = text.slice(start, at);
-		search = at + 3;
-		if (!/^[A-Za-z][A-Za-z0-9+.-]*$/.test(scheme) || (start > 0 && /[A-Za-z0-9_]/.test(text[start - 1]))) continue;
-		// Raw authority is ASCII RFC 3986 characters (except quotes); encode other characters.
-		// Angle/brace placeholders terminate the scan unchanged; percent escapes are not decoded.
-		let end = search, seenAt = false;
-		while (end < text.length && /[A-Za-z0-9._~!$&()*+,;=:%@\[\]-]/.test(text[end])) {
-			if (text[end] === ',' && (seenAt || /^[A-Za-z][A-Za-z0-9+.-]*:\/\//.test(text.slice(end + 1)))) break;
-			if (text[end] === '@') seenAt = true;
-			end++;
-		}
-		let authority = text.slice(search, end);
-		// A complete host:port followed by a field separator wins over ambiguous userinfo.
-		const field = /^(?:[A-Za-z0-9._~-]+|\[[0-9A-Fa-f:.]+\]):[0-9]+(?=[&,;])/.exec(authority);
-		if (field) { end = search + field[0].length; authority = field[0]; }
-		const separator = authority.indexOf("@"), colon = authority.indexOf(":");
-		const hostPort = authority.slice(separator + 1).match(/^(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9._~-]+)(?::[0-9]+)?(?=$|[)\]&,;])/);
-		const host = hostPort?.[1];
-		if (colon >= 0 && separator > colon + 1 && host && (!host.startsWith("[") || isIP(host.slice(1, -1)) === 6)) {
-			const password = authority.slice(colon + 1, separator);
-			if (!/^(?:\$[A-Za-z_][A-Za-z0-9_]*|\$[0-9]+|\$env:[A-Za-z_][A-Za-z0-9_]*|\$\([^()]+\)|%[A-Za-z_][A-Za-z0-9_]*%|%[a-zA-Z])$/.test(password)) {
-				result += text.slice(last, search + colon + 1) + mark;
-				last = search + separator;
-			}
-		}
-		// Resume at the host boundary so a later URL in a separate field is not skipped.
-		search = separator >= 0 && hostPort && host && (!host.startsWith("[") || isIP(host.slice(1, -1)) === 6)
-			? search + separator + 1 + hostPort[0].length : end;
 	}
 	text = result + text.slice(last);
 	const tokens = /ghs_\d+_[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+|gh[pousr]_[A-Za-z0-9]{36}(?![A-Za-z0-9])|github_pat_[A-Za-z0-9_]{22,}|sk-[A-Za-z0-9_-]{20,}|(?:AKIA|ASIA)[A-Z0-9]{16}(?![A-Z0-9])|xox[a-z]-[A-Za-z0-9_-]{10,}|AIza[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-])|(?:lin_api_|npm_)[A-Za-z0-9]{32,}|glpat-[A-Za-z0-9_-]{20,}/g;

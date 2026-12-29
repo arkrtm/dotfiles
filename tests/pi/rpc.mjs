@@ -1,11 +1,15 @@
-// 本物の pi を RPC で動かし、偽のモデルのサーバーにつなぐ（ネットワーク無し・課金なし）。引数: 拡張を置いた HOME の作業ディレクトリ
+// 本物の pi を RPC で動かし、偽のモデルのサーバーにつなぐ（ネットワーク無し・課金なし）。引数: 作業ディレクトリ、一時 HOME
 // 確かめること: 文脈を要約に替えて続ける、日本語で書き直させる、python、git push などを止める、許可していない提供元に送らない、端末の pi を Paseo からも操作する。PACKAGES=1 なら package も
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { homedir } from "node:os";
+import path from "node:path";
 import { sample, raw, masked, needles } from "./secrets.mjs";
 
-const cwd = process.argv[2], agent = `${process.env.HOME}/.pi/agent`;
+const [cwd, home] = process.argv.slice(2);
+if (!cwd || !home || path.resolve(homedir()) !== path.resolve(home) || !process.env.HOME || path.resolve(process.env.HOME) !== path.resolve(home) || !realpathSync(cwd).startsWith(realpathSync(home) + path.sep)) throw new Error("一時 HOME が一致しません");
+const agent = `${process.env.HOME}/.pi/agent`;
 let fail = 0;
 const chk = (name, ok, more = "") => {
 	if (!ok) { fail = 1; console.log(`FAIL ${name} ${more}`); } else if (process.env.V) console.log(`ok   ${name}`);
