@@ -8,6 +8,7 @@ Linear の issue 1 つを、Claude Code か pi が合意から片づけまで進
 flowchart LR
   A[issue] --> B[要件と受け入れ条件の合意] --> C[計画] --> D[計画のレビュー] --> E[実装] --> F[検証] --> G[ブランチのレビュー] --> H[統合の前の記録] --> I[統合] --> J[統合の後の片づけ]
   G -- 「直す」を直して --> G
+  G -- 方式の見直しは設計に戻る --> C
 ```
 
 | # | フェーズ | すること | 担当 | モデル | 人がすること |
@@ -20,7 +21,7 @@ flowchart LR
 | 5 | 計画のレビュー | `codex-review plan`（pi は `plan-pi`）を 1 回。「直す」を計画書に反映する | Codex（pi は Claude の別セッション `claude -p`） | gpt-6.2-sol・xhigh（pi は opus・high） | — |
 | 6 | 実装 | 計画のタスクごとに TDD でコミットする | サブエージェント（impl） | sonnet・medium | — |
 | 7 | 検証 | 受け入れ条件を実際に動かして確かめる | 実装と別のサブエージェント（verify） | opus・high | — |
-| 8 | ブランチのレビュー | `codex-review branch` が PASS になるまで直す（2 往復まで） | Claude の別セッション（`claude -p`） | opus・high（再レビューは medium） | 2 往復で PASS しない・Claude の枠が切れたとき、進め方を決める |
+| 8 | ブランチのレビュー | `codex-review branch` が PASS になるまで直す（2 往復まで）。「方式を変えるか、守る範囲を狭める」の指摘なら、例を個別に直さず、設計（4）に戻る | Claude の別セッション（`claude -p`） | opus・high（再レビューは medium） | 2 往復で PASS しない・Claude の枠が切れたとき、進め方を決める |
 | 9 | 統合の前の記録 | `/wrap-up` で、分かったこと・決めたことを Linear などに振り分ける | メイン | opus・medium | — |
 | 10 | 統合 | `integrate` が関門を確かめて push する（チームの GitHub では PR を作る） | メイン（`integrate`） | — | チームの GitHub なら、PR をレビューしてマージする |
 | 11 | 統合の後 | `/wrap-up` をもう一度。Done にし、worktree と記憶を片づけ、次の作業を始める | メイン | opus・medium | — |
