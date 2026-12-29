@@ -68,8 +68,20 @@ triage() { grep -qF '「直す」と「参考」に分けて' "$T/args" && grep 
   && grep -qF '要件で変えると決めた振る舞い' "$T/args" && grep -qF '対象の環境の外' "$T/args" && grep -qF '書かれていなければ検査が動く環境' "$T/args" \
   && grep -qF '捨てずに「参考」に書く' "$T/args" && grep -qF '具体的な再現（入力・操作 → 誤った結果）を必ず書き' "$T/args"; }
 once() { grep -qF '「直す」はこの回ですべて挙げてください' "$T/args"; } # 初回だけ。再レビューは新しく探さない
+# 同じ原因の別の例は方式の見直しの 1 件にまとめさせ、次の回はその範囲の全体を確かめさせる（再レビューだけ）
+merged() { grep -qF '前回の「直す」と同じ原因（同じ推測の方式から出る、別の形の入力を含む）の別の例が「直す」に当たるときは' "$T/args" \
+  && grep -qF '例を並べず、見出しに「方式を変えるか、守る範囲を狭める」とそのまま書いた 1 件にまとめて、原因・該当する箇所・その方式が受け持つ範囲・代表の再現 1 つを書いて' "$T/args" \
+  && grep -qF 'その 1 件に個別の例の直し方は書かず、原因が違うものはまとめず、別の「直す」にして' "$T/args" \
+  && grep -qF '前回の結果にこのまとめた 1 件があれば、代表の再現だけでなく、その範囲の全体で原因が解消したかを確かめて' "$T/args"; }
+# 退行はベースと比べ、推測の処理は書かれた守る範囲と限界に照らさせる（再レビューだけ。初回に足すと、ほかの種類の指摘を見落とした）
+based() { grep -qF "(4) の「変更の前」は、いつもベースの $1 です（前回のコミットではありません）" "$T/args" \
+  && grep -qF 'ブランチの途中の版より悪くなっただけのものは (4) に入れず、(1)〜(3) に当たるかで決めて' "$T/args" \
+  && grep -qF '正解の範囲を閉じられない処理（コマンドの許可の判定、出力の中の鍵を伏せる処理など）は、コードの近くか README に書かれた守る範囲と限界を読んでから分けて' "$T/args" \
+  && grep -qF '書かれた限界の中の珍しい例は「参考」' "$T/args" \
+  && grep -qF '合意した要件に反するものと、(1)〜(4) に当たるもの（普通の使い方で起こる秘密の漏れ・データの損失など）は、限界と書いてあっても「直す」' "$T/args" \
+  && grep -qF '守る範囲の限界が不当に広ければ、(3) の「直す」' "$T/args"; }
 # 全体のレビュー: 再レビューの語が無く、仕分けの規則と「直す」が無ければ PASS
-full() { once && asks high && ! grep -qF '前回の「直す」' "$T/args" && triage && grep -qF '「直す」の指摘がなければ「VERDICT: PASS」' "$T/args"; }
+full() { once && ! merged && ! grep -qF 守る範囲 "$T/args" && asks high && ! grep -qF '前回の「直す」' "$T/args" && triage && grep -qF '「直す」の指摘がなければ「VERDICT: PASS」' "$T/args"; }
 # asks <effort>: claude に、読み取りのツールだけ・尋ねる操作は拒否・ユーザーの設定（フック・プラグイン・許可）と MCP を読まない形で頼む
 asks() { has claude && has -p && has "$1" && has Bash,Read,Grep,Glob && has dontAsk && has --restricted && has --strict-mcp-config && has opus; }
 # フックを止める（tinymemory の記憶を入れず、計画書だけでレビューさせる）
@@ -168,7 +180,9 @@ printf '別のブランチの指摘\nVERDICT: PASS\n' > "$d/20991231-235959-bran
 git commit -q --allow-empty -m fix; h1="$(git rev-parse HEAD)"
 # again <前回の本文の 1 行> <前回の HEAD> <今の HEAD>: 再レビューの依頼（前回の本文を依頼文に入れ、分けが無い前回は仕分け直させる）
 again() { grep -qxF "$1" "$T/args" && grep -qF "$2...$3" "$T/args" && ! grep -qF "$from...$3" "$T/args" && ! grep -qF '別のブランチの指摘' "$T/args" \
-  && grep -qF '前回の「直す」' "$T/args" && grep -qF '仕分け直して' "$T/args" && triage && ! once && asks medium && grep -qF 'VERDICT: PASS' "$T/args"; }
+  && grep -qF '前回の「直す」' "$T/args" && grep -qF '前回の指摘は、先に下の規則で仕分け直してください（前回の「直す」を「参考」に移すなら、規則のどれに当たらないかを書く）' "$T/args" \
+  && grep -qF '仕分け直しても「直す」で、直っていないものは、今回の「直す」にもう一度書いて' "$T/args" && based "$from" \
+  && triage && ! once && merged && asks medium && grep -qF 'VERDICT: PASS' "$T/args"; }
 rm -f "$T/args"; sh "$CR" branch main
 again '前回の指摘 A' "$h0" "$h1" && ok "2 回目は前回の本文と <前回の HEAD>...<HEAD> の再レビュー（別のブランチの新しい結果は使わない）" || ng "2 回目: $(cat "$T/args" 2>/dev/null)"
 rm -f "$T/args"; sh "$CR" branch main
@@ -181,6 +195,11 @@ printf 'レビューを完了できませんでした\n' > "$d/20991231-235957-b
 rm -f "$T/args"; sh "$CR" branch main
 again '指摘なし' "$h1" "$h2" && ok "最後の行に VERDICT が無い（空を含む）結果は前回にせず、古い VERDICT 付きの結果で再レビューする" || ng "VERDICT 無しの前回: $(cat "$T/args" 2>/dev/null)"
 rm -f "$d/20991231-235957-branch-$from-$h1.md" "$d/20991231-235958-branch-$from-$h1.md"
+# 「直す」「参考」に分かれた前回でも、今の規則で仕分け直させる
+printf '## 直す\n指摘 H\n## 参考\n指摘 R\nVERDICT: FAIL\n' > "$d/20991231-235956-branch-$from-$h1.md"
+rm -f "$T/args"; sh "$CR" branch main
+again '指摘 H' "$h1" "$h2" && ok "分けのある前回でも、仕分け直しを頼む" || ng "分けのある前回: $(cat "$T/args" 2>/dev/null)"
+rm -f "$d/20991231-235956-branch-$from-$h1.md"
 # VERDICT 付きの祖先の結果が無ければ全体のレビュー
 mkdir -p "$d.keep"; mv "$d"/*-branch-"$from"-"$h0".md "$d"/*-branch-"$from"-"$h1".md "$d.keep/"
 printf '本文だけ\n' > "$d/20991231-235957-branch-$from-$h1.md"
@@ -219,7 +238,7 @@ r="$(ls "$d"/*-branch-"$mb1-$z1".md 2>/dev/null)"
 # rebase して中身も変えた（空白だけでも）: range-diff で再レビュー
 adv g2; git rebase -q main; sed 's/^7$/7 /' f > f2 && mv f2 f; git commit -q -a --amend --no-edit; z2="$(git rev-parse HEAD)"
 rm -f "$T/args"; sh "$CR" branch main
-grep -qF "git range-diff $mb1..$z1 $(git rev-parse main)..$z2" "$T/args" && ! once && asks medium && grep -qF -- '-+7' "$T/args" && grep -qF '前回の「直す」' "$T/args" \
+grep -qF "git range-diff $mb1..$z1 $(git rev-parse main)..$z2" "$T/args" && ! once && merged && based "$(git rev-parse main)" && asks medium && grep -qF -- '-+7' "$T/args" && grep -qF '前回の「直す」' "$T/args" \
   && ok "rebase して中身も変えたら（空白だけでも）、range-diff で再レビュー" || ng "rebase と変更: $(cat "$T/args" 2>/dev/null)"
 # rebase して修正のコミットを足した: 足したコミットの中身も渡す
 adv g4; git rebase -q main; echo 足した修正 > fix.txt; git add fix.txt; git commit -q -m 'add fix'; z2="$(git rev-parse HEAD)"
