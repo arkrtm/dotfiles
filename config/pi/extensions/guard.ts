@@ -42,8 +42,10 @@ export function redactSecrets(text: string): string {
 		const scheme = text.slice(start, at);
 		search = at + 3;
 		if (!/^[A-Za-z][A-Za-z0-9+.-]*$/.test(scheme) || (start > 0 && /[A-Za-z0-9_]/.test(text[start - 1]))) continue;
+		// Raw authority is ASCII RFC 3986 characters (except quotes); encode other characters.
+		// Angle/brace placeholders terminate the scan unchanged; percent escapes are not decoded.
 		let end = search, seenAt = false;
-		while (end < text.length && !/[\s"'/?#]/.test(text[end])) {
+		while (end < text.length && /[A-Za-z0-9._~!$&()*+,;=:%@\[\]-]/.test(text[end])) {
 			if (text[end] === ',' && (seenAt || /^[A-Za-z][A-Za-z0-9+.-]*:\/\//.test(text.slice(end + 1)))) break;
 			if (text[end] === '@') seenAt = true;
 			end++;
@@ -59,7 +61,7 @@ export function redactSecrets(text: string): string {
 		search = end;
 	}
 	text = result + text.slice(last);
-	const tokens = /ghs_\d+_[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+|gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{22,}|sk-[A-Za-z0-9_-]{20,}|(?:AKIA|ASIA)[A-Z0-9]{16}(?![A-Z0-9])|xox[a-z]-[A-Za-z0-9_-]{10,}|AIza[A-Za-z0-9_-]{35}|(?:lin_api_|npm_)[A-Za-z0-9]{32,}|glpat-[A-Za-z0-9_-]{20,}/g;
+	const tokens = /ghs_\d+_[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+|gh[pousr]_[A-Za-z0-9]{36}(?![A-Za-z0-9])|github_pat_[A-Za-z0-9_]{22,}|sk-[A-Za-z0-9_-]{20,}|(?:AKIA|ASIA)[A-Z0-9]{16}(?![A-Z0-9])|xox[a-z]-[A-Za-z0-9_-]{10,}|AIza[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-])|(?:lin_api_|npm_)[A-Za-z0-9]{32,}|glpat-[A-Za-z0-9_-]{20,}/g;
 	const sgrEnds = new Set([...text.matchAll(/\x1b\[[0-9;]*m/g)].map((m) => m.index! + m[0].length));
 	return text.replace(tokens, (value, offset: number) => {
 		const before = text.slice(Math.max(0, offset - 12), offset);

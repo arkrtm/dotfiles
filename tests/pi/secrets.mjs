@@ -28,6 +28,11 @@ for (const [name, input, expected] of [
   ['long ANSI boundary', '\x1b[38;2;255;255;255m' + sample, '\x1b[38;2;255;255;255m' + mark],
   ['URL comma in password', 'https://u:pass,word@host', 'https://u:' + mark + '@host'],
   ['URL comma before next URL', 'https://u:p@host,https://h', 'https://u:' + mark + '@host,https://h'],
+  ...['、', '><', '。', '|'].map(sep => ['URL separator ' + sep, 'https://u:p@h' + sep + 'https://v:q@j', 'https://u:' + mark + '@h' + sep + 'https://v:' + mark + '@j']),
+  ['URL encoded password', 'https://u:p%40q%3Ar@host/path,a@b', 'https://u:' + mark + '@host/path,a@b'],
+  ['URL separators JSON', JSON.stringify({v:'https://u:p@h、https://v:q@j'}), JSON.stringify({v:'https://u:' + mark + '@h、https://v:' + mark + '@j'})],
+  ['fixed tokens with punctuation', sample + '、' + tokens[18] + '。', mark + '、' + mark + '。'],
+  ...['gh' + 'p_' + 'A'.repeat(37), 'AI' + 'za' + 'C'.repeat(36), 'AI' + 'za' + 'C'.repeat(35) + '_', 'AI' + 'za' + 'C'.repeat(35) + '-'].map(x => ['fixed token too long', '前' + x + '、後', '前' + x + '、後']),
   ['ASCII boundary', 'prefix' + sample, 'prefix' + sample],
   ...['sk-short', 'sk-toggleable__label-arrow', 'task-list-item-checkbox-container', 'disk-encryption-configuration-name', 'npm_config_' + 'A'.repeat(40), 'a'.repeat(40), 'a'.repeat(64), 'password=ordinary', 'aws_secret_access_key=ordinary', 'https://user@host', 'https://host:443/path@x', 'https://host:443?q=a@b', begin + '\nshort', begin + '\n' + body + '\n' + '-----END RSA PRIVATE KEY-----', 'https://u:${NAME}@host', 'https://u:$NAME@host', 'https://u:{NAME}@host', 'https://u:<NAME>@host', '"' + begin + '"; code(); "' + end + '"'].map(x => ['unchanged', x, x]),
 ]) cases.push([name, input, expected]);
