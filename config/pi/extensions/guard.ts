@@ -11,6 +11,7 @@
 import { spawnSync, type SpawnSyncOptionsWithStringEncoding } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
+import { isIP } from "node:net";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
@@ -50,15 +51,23 @@ export function redactSecrets(text: string): string {
 			if (text[end] === '@') seenAt = true;
 			end++;
 		}
-		const authority = text.slice(search, end), separator = authority.lastIndexOf("@"), colon = authority.indexOf(":");
-		if (colon > 0 && separator > colon + 1 && separator < authority.length - 1) {
+		let authority = text.slice(search, end);
+		// A complete host:port followed by a field separator wins over ambiguous userinfo.
+		const field = /^(?:[A-Za-z0-9._~-]+|\[[0-9A-Fa-f:.]+\]):[0-9]+(?=[&,;])/.exec(authority);
+		if (field) { end = search + field[0].length; authority = field[0]; }
+		const separator = authority.indexOf("@"), colon = authority.indexOf(":");
+		const hostPort = authority.slice(separator + 1).match(/^(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9._~-]+)(?::[0-9]+)?(?=$|[)\]&,;])/);
+		const host = hostPort?.[1];
+		if (colon >= 0 && separator > colon + 1 && host && (!host.startsWith("[") || isIP(host.slice(1, -1)) === 6)) {
 			const password = authority.slice(colon + 1, separator);
-			if (!/^(?:\$\{[^}]+\}|\$[A-Za-z_][A-Za-z0-9_]*|\{[^}]+\}|<[^>]+>)$/.test(password)) {
+			if (!/^(?:\$[A-Za-z_][A-Za-z0-9_]*|\$[0-9]+|\$env:[A-Za-z_][A-Za-z0-9_]*|\$\([^()]+\)|%[A-Za-z_][A-Za-z0-9_]*%|%[a-zA-Z])$/.test(password)) {
 				result += text.slice(last, search + colon + 1) + mark;
 				last = search + separator;
 			}
 		}
-		search = end;
+		// Resume at the host boundary so a later URL in a separate field is not skipped.
+		search = separator >= 0 && hostPort && host && (!host.startsWith("[") || isIP(host.slice(1, -1)) === 6)
+			? search + separator + 1 + hostPort[0].length : end;
 	}
 	text = result + text.slice(last);
 	const tokens = /ghs_\d+_[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+|gh[pousr]_[A-Za-z0-9]{36}(?![A-Za-z0-9])|github_pat_[A-Za-z0-9_]{22,}|sk-[A-Za-z0-9_-]{20,}|(?:AKIA|ASIA)[A-Z0-9]{16}(?![A-Z0-9])|xox[a-z]-[A-Za-z0-9_-]{10,}|AIza[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-])|(?:lin_api_|npm_)[A-Za-z0-9]{32,}|glpat-[A-Za-z0-9_-]{20,}/g;
