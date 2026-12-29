@@ -3,6 +3,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { sample, raw, masked, needles } from "./secrets.mjs";
 
 const cwd = process.argv[2], agent = `${process.env.HOME}/.pi/agent`;
 let fail = 0;
@@ -14,10 +15,12 @@ const judged = []; // 分類モデルに届いた会話
 let defs = ""; // 最後の要求が持っていたツールの定義
 const tools = []; // 最後の要求が持っていたツールの名前
 let reply; // (会話) => { text, tools: [[名前, 引数]], tokens }
+let inspectSecrets = false, leaked = false;
 const server = createServer((req, res) => {
 	let body = "";
 	req.setEncoding("utf8"); // 読み取りの境目で文字を壊さない
 	req.on("data", (d) => (body += d)).on("end", async () => {
+		if (inspectSecrets && needles.some((needle) => body.includes(needle))) leaked = true;
 		const json = JSON.parse(body), text = JSON.stringify(json.messages);
 		const gate = json.model === "gate"; // auto mode の分類モデル。0 だけが「通す」
 		(gate ? judged : requests).push(text);
@@ -63,10 +66,13 @@ const saved = `${process.env.HOME}/saved`, failing = `${process.env.HOME}/save-f
 for (const broken of [false, true]) {
 	rmSync(saved, { force: true });
 	if (broken) writeFileSync(failing, "");
+	if (!broken) writeFileSync(`${cwd}/summary.txt`, `SUMMARY_CHECK:${sample}`);
 	await session("openai/mock", async ({ send, settled, events }) => {
+		let oldCalled = false;
 		reply = (t) => {
 			if (t.includes("要約の本文")) return { text: "続きを終えた" };
 			if (/<conversation>|# Conversation\\n/.test(t)) return { text: "要約の本文" }; // 区切る場所（package が残した記録など）で、pi の頼み方は 2 通り
+			if (!broken && !oldCalled && t.includes("古い話")) { oldCalled = true; return { tools: [["bash", { command: "cat summary.txt" }]] }; }
 			return t.includes("作業の依頼") && requests.length < 9 ? { tools: [["bash", { command: "echo x" }]], tokens: 99000 } : { text: "x" };
 		};
 		// 直近の 20k トークンは要約されずに残る。それより長い発言を 2 つ置くと、古い方だけが要約になる
@@ -77,12 +83,69 @@ for (const broken of [false, true]) {
 		const why = JSON.stringify({ n: requests.length, last: last.slice(-600), s, e: events.map((e) => e.type) });
 		chk("作業の途中で compaction し、人の入力なしで続ける", last.includes("要約の本文") && last.includes("作業の依頼") && !last.includes("古い話"), why);
 		if (broken) chk("記憶に残せなければ知らせる", events.some((e) => JSON.stringify(e).includes("保存できない")), why);
-		else chk("compaction の要約を記憶に残す", s.includes("--type session") && s.includes("要約の本文"), why);
+		else {
+			chk("compaction の要約を記憶に残す", s.includes("--type session") && s.includes("要約の本文"), why);
+			chk("要約の入力に印", requests.some((t) => /<conversation>|# Conversation\\n/.test(t) && t.includes("SUMMARY_CHECK:[REDACTED]")));
+			chk("要約を含め原文なし", ![...requests, ...judged].some((t) => t.includes(sample)));
+		}
 	});
 	rmSync(failing, { force: true });
 }
 
 const results = (t) => JSON.parse(t).filter((m) => m.role === "tool").map((m) => (typeof m.content === "string" ? m.content : m.content.map((c) => c.text).join("")));
+
+// 確定した結果だけを伏せ、codemode の内側には元の値を渡す
+writeFileSync(`${cwd}/fixture.txt`, raw);
+writeFileSync(`${cwd}/nested.txt`, sample);
+leaked = false; inspectSecrets = true;
+try {
+	await session("openai/mock", async ({ send, settled }) => {
+		reply = () => requests.length === 1 ? { tools: [
+			["bash", { command: "cat fixture.txt" }],
+			["codemode", { code: "const r=await tools.bash({command:'cat nested.txt'}); text((r.exit_code===0 && r.output==='gh'+'p_'+'A'.repeat(36) ? 'INNER_OK:' : 'INNER_BAD:')+r.output)" }],
+		] } : { text: "おわり" };
+		send({ type: "prompt", message: "ファイルを調べて" });
+		chk("実際に完了", await settled() && requests.length >= 2);
+		const r = results(requests.at(-1) ?? "[]");
+		chk("標準出力・途中・複数行・JSON", r[0]?.includes(masked));
+		chk("入れ子は元値、外は印", r[1]?.includes("INNER_OK:[REDACTED]"));
+		chk("全 HTTP 要求で漏れなし", !leaked);
+	}, ["--tools", "+codemode"]);
+} finally { inspectSecrets = false; }
+
+// 直接のファイル操作は原文のまま、実体も変更されない
+await session("openai/mock", async ({ send, settled }) => {
+	const free = `${process.env.HOME}/free`, path = `${free}/redaction.txt`;
+	mkdirSync(free, { recursive: true });
+	let step = 0;
+	reply = (t) => {
+		if (step++ === 0) return { tools: [["write", { path, content: sample }]] };
+		if (step === 2) {
+			chk("write 実体", existsSync(path) && readFileSync(path, "utf8") === sample);
+			return { tools: [["edit", { path, oldText: sample, newText: `edited:${sample}` }]] };
+		}
+		if (step === 3) {
+			chk("edit 実体", existsSync(path) && readFileSync(path, "utf8") === `edited:${sample}`);
+			return { tools: [["read", { path }]] };
+		}
+		chk("read 原文", results(t).at(-1)?.includes(`edited:${sample}`));
+		return { text: "おわり" };
+	};
+	send({ type: "prompt", message: "ファイルを操作して" });
+	chk("ファイル操作が完了", await settled() && step >= 4);
+});
+
+// 人の ! の結果はユーザー発言として原文のまま送る
+writeFileSync(`${cwd}/nested.txt`, sample);
+await session("openai/mock", async ({ send, settled, events }) => {
+	reply = () => ({ text: "おわり" });
+	send({ id: "manual", type: "bash", command: "cat nested.txt" });
+	const answered = await until(() => events.some((e) => e.id === "manual" && e.type === "response"));
+	chk("! の実行成功", answered && events.find((e) => e.id === "manual" && e.type === "response")?.success === true);
+	send({ type: "prompt", message: "続けて" });
+	chk("! の後に完了", await settled() && requests.length > 0);
+	chk("! 原文", JSON.parse(requests[0] ?? "[]").some((m) => m.role === "user" && JSON.stringify(m.content).includes(sample)));
+});
 
 // 区切りで、モデルが書いた要約に置き換えて続ける。120k を超えたら促す
 const own = "モデルが自分で書いた要約。".repeat(20);

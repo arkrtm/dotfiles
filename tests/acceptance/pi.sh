@@ -58,8 +58,10 @@ for r in plan impl verify explore; do chk "役の名前: $r" grep -qx "name: $r"
 
 # 拡張は TypeScript のまま読むので、型を外せる node（22.18 以降）が要る
 if node -e 'process.exit(process.features.typescript ? 0 : 1)' 2>/dev/null; then
-  mkdir "$T/real"; ln -s real "$T/g" # HOME がリンクでも守る
-  o="$(athome "$T/g" env NODE_NO_WARNINGS=1 node "$ROOT/tests/pi/guard.mjs" "$P/extensions/guard.ts" 2>&1)" && ok "guard の判定" || ng "guard の判定: $o"
+  mkdir "$T/real" "$T/probe"; ln -s real "$T/g" # HOME がリンクでも守る
+  o="$(athome "$T/probe" env NODE_NO_WARNINGS=1 node "$ROOT/tests/pi/guard.mjs" "$P/extensions/guard.ts" 2>&1)" && rc=0 || rc=$?
+  chk "一時 HOME の指定がない guard は書き込まず拒否" sh -c '[ "$1" != 0 ] && printf "%s" "$2" | grep -q "一時 HOME が一致しません" && [ -z "$(ls -A "$3")" ]' sh "$rc" "$o" "$T/probe"
+  o="$(athome "$T/g" env NODE_NO_WARNINGS=1 node "$ROOT/tests/pi/guard.mjs" "$P/extensions/guard.ts" "$T/g" 2>&1)" && ok "guard の判定" || ng "guard の判定: $o"
   [ -z "${V:-}" ] || printf '%s\n' "$o"
   o="$(NODE_NO_WARNINGS=1 node "$ROOT/tests/pi/status.mjs" "$P/extensions/status.ts" 2>&1)" && ok "通知の判定" || ng "通知の判定: $o"
 else skip "guard と通知の判定（TypeScript を読める node が無い）"

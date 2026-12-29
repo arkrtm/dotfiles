@@ -15,6 +15,60 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
+// Fixed issuer formats, complete private PEM blocks and URL passwords only; encoded,
+// split, truncated and unlisted secrets or values identified only by field name are excluded.
+export function redactSecrets(text: string): string {
+	const mark = "[REDACTED]";
+	const boundary = /-----(BEGIN|END) ((?:[A-Z0-9]+ )*PRIVATE KEY)-----/g;
+	let pending: { start: number; end: number; label: string } | undefined;
+	let match: RegExpExecArray | null, last = 0, result = "";
+	while ((match = boundary.exec(text))) {
+		if (match[1] === "BEGIN") pending = { start: match.index, end: boundary.lastIndex, label: match[2] };
+		else if (pending && pending.label === match[2]) {
+			if (/[A-Za-z0-9+/]{40}/.test(text.slice(pending.end, match.index))) {
+				result += text.slice(last, pending.start) + mark;
+				last = boundary.lastIndex;
+			}
+			pending = undefined;
+		}
+	}
+	text = result + text.slice(last);
+	// Find each :// once instead of retrying a potentially huge scheme at every character.
+	last = 0; result = "";
+	let search = 0, at: number;
+	while ((at = text.indexOf("://", search)) !== -1) {
+		let start = at;
+		while (start > search && /[A-Za-z0-9+.-]/.test(text[start - 1])) start--;
+		const scheme = text.slice(start, at);
+		search = at + 3;
+		if (!/^[A-Za-z][A-Za-z0-9+.-]*$/.test(scheme) || (start > 0 && /[A-Za-z0-9_]/.test(text[start - 1]))) continue;
+		let end = search, seenAt = false;
+		while (end < text.length && !/[\s"'/?#]/.test(text[end])) {
+			if (text[end] === ',' && (seenAt || /^[A-Za-z][A-Za-z0-9+.-]*:\/\//.test(text.slice(end + 1)))) break;
+			if (text[end] === '@') seenAt = true;
+			end++;
+		}
+		const authority = text.slice(search, end), separator = authority.lastIndexOf("@"), colon = authority.indexOf(":");
+		if (colon > 0 && separator > colon + 1 && separator < authority.length - 1) {
+			const password = authority.slice(colon + 1, separator);
+			if (!/^(?:\$\{[^}]+\}|\$[A-Za-z_][A-Za-z0-9_]*|\{[^}]+\}|<[^>]+>)$/.test(password)) {
+				result += text.slice(last, search + colon + 1) + mark;
+				last = search + separator;
+			}
+		}
+		search = end;
+	}
+	text = result + text.slice(last);
+	const tokens = /ghs_\d+_[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+|gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{22,}|sk-[A-Za-z0-9_-]{20,}|(?:AKIA|ASIA)[A-Z0-9]{16}(?![A-Z0-9])|xox[a-z]-[A-Za-z0-9_-]{10,}|AIza[A-Za-z0-9_-]{35}|(?:lin_api_|npm_)[A-Za-z0-9]{32,}|glpat-[A-Za-z0-9_-]{20,}/g;
+	const sgrEnds = new Set([...text.matchAll(/\x1b\[[0-9;]*m/g)].map((m) => m.index! + m[0].length));
+	return text.replace(tokens, (value, offset: number) => {
+		const before = text.slice(Math.max(0, offset - 12), offset);
+		if (/[A-Za-z0-9_]$/.test(before) && !/(?:\\[nrt]|\\u[0-9a-fA-F]{4})$/.test(before) && !sgrEnds.has(offset)) return value;
+		if (value.startsWith('sk-') && !/^sk-(?:proj-|svcacct-|ant-api03-)/.test(value) && !/[A-Z0-9]/.test(value.slice(3))) return value;
+		return mark;
+	});
+}
+
 export const WIN = process.platform === "win32";
 
 /** 使ってよい提供元。anthropic は、従量課金（API・追加利用）になるので入れない。足すときは、送信先の国と、仕事のコードの扱い（学習への利用）を確かめる */
@@ -110,6 +164,20 @@ function integrateHook(kind: "session-start" | "pre-edit", input: object) {
 
 export default function guard(pi: ExtensionAPI) {
 	let setupNotice = "";
+
+	// tool_result での置換は入れ子の構造化結果を壊すため、確定メッセージだけ変える。
+	pi.on("message_end", ({ message }) => {
+		if (message.role !== "toolResult" || ["read", "edit", "write"].includes(message.toolName)) return;
+		let changed = false;
+		const content = message.content.map((block) => {
+			if (block.type !== "text") return block;
+			const text = redactSecrets(block.text);
+			if (text === block.text) return block;
+			changed = true;
+			return { ...block, text };
+		});
+		if (changed) return { message: { ...message, content } };
+	});
 
 	pi.on("session_start", (_event, ctx) => {
 		const hook = integrateHook("session-start", { cwd: ctx.cwd });
