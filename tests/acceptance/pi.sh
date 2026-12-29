@@ -62,6 +62,8 @@ if node -e 'process.exit(process.features.typescript ? 0 : 1)' 2>/dev/null; then
   o="$(athome "$T/probe" env NODE_NO_WARNINGS=1 node "$ROOT/tests/pi/guard.mjs" "$P/extensions/guard.ts" 2>&1)" && rc=0 || rc=$?
   chk "一時 HOME の指定がない guard は書き込まず拒否" sh -c '[ "$1" != 0 ] && printf "%s" "$2" | grep -q "一時 HOME が一致しません" && [ -z "$(ls -A "$3")" ]' sh "$rc" "$o" "$T/probe"
   mkdir -p "$T/probe/.pi/agent" "$T/probe/repo" "$T/other"
+  # macOS には timeout がない。拒否が壊れてサーバーが残っても Node 内で終える。
+  deadline='data:text/javascript,setTimeout(()=>process.exit(124),5000).unref()'
   for script in rpc paseo-pty; do
     for supplied in missing mismatch cwd; do
       case "$supplied" in
@@ -72,7 +74,7 @@ if node -e 'process.exit(process.features.typescript ? 0 : 1)' 2>/dev/null; then
       if [ "$script" = rpc ]; then
         case "$supplied" in missing) set -- "$T/probe/repo" ;; mismatch) set -- "$T/probe/repo" "$T/other" ;; cwd) set -- "$T/other" "$T/probe" ;; esac
       fi
-      o="$(athome "$T/probe" env NODE_NO_WARNINGS=1 timeout 5 node "$ROOT/tests/pi/$script.mjs" "$@" 2>&1)" && rc=0 || rc=$?
+      o="$(athome "$T/probe" env NODE_NO_WARNINGS=1 node --import "$deadline" "$ROOT/tests/pi/$script.mjs" "$@" 2>&1)" && rc=0 || rc=$?
       chk "$script: $supplied HOME は副作用前に拒否" sh -c '[ "$1" != 0 ] && printf "%s" "$2" | grep -q "一時 HOME が一致しません" && [ -z "$(ls -A "$3/.pi/agent")" ] && [ -z "$(ls -A "$3/repo")" ] && [ -z "$(ls -A "$4")" ]' sh "$rc" "$o" "$T/probe" "$T/other"
       rm -f "$T/probe/.pi/agent/models.json"
     done
