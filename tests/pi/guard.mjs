@@ -28,7 +28,7 @@ for (const f of [`${w}/.env`, `${w}/.env.example`, `${w}/a.pem`, `${h}/.ssh/id`,
 symlinkSync(`${h}/.ssh/id`, `${w}/link`);
 for (const [p, secret] of [
 	[".env", true], [".env.local", true], ["sub/.env", true], ["a.pem", true], ["~/.ssh/id", true], ["link", true], ["~/.config/gh/hosts.yml", true],
-	["~/.codex/auth.json", true], ["~/.pi/agent/auth.json", true], ["~/.config/pi-discord/config.json", true], [".env.example", false], ["ok.txt", false], ["environment.ts", false], ["~/.codex/config.toml", false],
+	["~/.codex/auth.json", true], ["~/.hermes/auth.json", true], ["~/.hermes/logs/agent.log", false], ["~/.pi/agent/auth.json", true], ["~/.config/pi-discord/config.json", true], [".env.example", false], ["ok.txt", false], ["environment.ts", false], ["~/.codex/config.toml", false],
 ]) eq(`秘密=${secret}: ${p}`, g.isSecret(g.toPath(p, w)), secret);
 for (const [c, secret] of [
 	["cat .env", true], ["cat < .env", true], ["cp $HOME/.ssh/id /tmp/x", true], ["cat link", true], ["cat .env.example", false], ["jq .key x.json", false], ["ls", false],

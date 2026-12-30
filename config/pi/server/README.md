@@ -1,6 +1,11 @@
 # サーバーの端末の pi
 
-自分のサービスを動かす mac（MacBook Air M4・32 GB を想定）でだけ、pi を Discord から使う。モデルと役はほかの端末と同じ GPT で、ローカルの LLM を予備に置く。ほかの端末の pi は変わらない。
+自分のサービスを動かす mac（MacBook Air M4・32 GB を想定）で、離れた所から pi に作業させる。モデルと役はほかの端末と同じ GPT で、ローカルの LLM を予備に置く。ほかの端末の pi は変わらない。
+
+頼み方は 2 つあり、どちらか 1 つを使う。
+
+- **秘書（Hermes など）を間に置く**: 人は秘書とだけ話し、秘書が pi を RPC で動かす。橋のプログラムはサービスのリポジトリに置く。下の 1・2・5・6 だけを行い、`~/.config/pi-discord/config.json` は作らない（無ければ `pi-discord` は起動しない）。作業させるリポジトリは `integrate setup --kind pr` にして、main に入れる前に必ず人が PR を見る（秘書は Web などの外の文を読むので）
+- **Discord から直接**: `bin/pi-discord` を使う。下の手順の全部
 
 ```
 Discord ── bin/pi-discord ── pi（RPC） ── GPT（ChatGPT の枠）
@@ -27,7 +32,7 @@ Discord ── bin/pi-discord ── pi（RPC） ── GPT（ChatGPT の枠）
    ```
 5. `~/services` で `pi` を開き、`/login` で ChatGPT（openai-codex）に、`/mcp` で linear にログインする
 6. コードの変更を main に入れるなら、`claude` でもログインする（計画とブランチのレビューは Claude がする。`codex-review plan-pi`・`branch`）
-7. `dotf run server`
+7. `dotf run server`（`pi-discord` を起動する）
 
 スクリプトからの通知は `pi-discord send <文>`（最初のチャンネルに投稿する。pi もモデルも要らない）。
 

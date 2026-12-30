@@ -100,7 +100,7 @@ export function isSecret(path: string): boolean {
 	const name = basename(same(path));
 	if (/^\.env(\..+)?$/.test(name)) return !/^\.env\.(example|sample|template)$/.test(name);
 	if (/\.(pem|key|p12|pfx)$/.test(name)) return true;
-	return /^(\.ssh|\.aws|\.kube|\.config\/gh|\.config\/pi-discord|appdata\/roaming\/github cli)(\/|$)|^(\.codex\/auth|\.pi\/agent\/(mcp-)?auth|\.claude\/\.credentials)\.json$/.test(
+	return /^(\.ssh|\.aws|\.kube|\.config\/gh|\.config\/pi-discord|appdata\/roaming\/github cli)(\/|$)|^(\.codex\/auth|\.hermes\/auth|\.pi\/agent\/(mcp-)?auth|\.claude\/\.credentials)\.json$/.test(
 		inHome(path) ?? "",
 	);
 }
